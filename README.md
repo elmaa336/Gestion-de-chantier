@@ -193,12 +193,12 @@ Pour utiliser l'application sur plusieurs postes du bureau de chantier :
 ## 🧑‍💻 L'équipe
 
 | Rôle | Membre | Responsabilité |
-|---|---|
-Abdelghafour El Maalem | Chef de projet, architecture et base de données |
-Mohamed Reda Lahmid | Chantiers et tâches |
-Abdellah Bousetta | Ouvriers, pointage et salaires |
-Chaima Zerouali | Stock, matériel, dépenses et budget |
-Khaoula Douiali | Rapports, alertes, interface et tests |
+|:-:|---|---|
+| **A** | Abdelghafour El Maalem | Chef de projet, architecture et base de données |
+| **B** | Mohamed Reda Lahmid | Chantiers et tâches |
+| **C** | Abdellah Bousetta | Ouvriers, pointage et salaires |
+| **D** | Chaima Zerouali | Stock, matériel, dépenses et budget |
+| **E** | Khaoula Douiali | Rapports, alertes, interface et tests |
 
 **Établissement :** Faculté des Sciences Appliquées de Taroudant, Université Ibn Zohr
 **Encadrant :** Pr. Y. Es-Saady
