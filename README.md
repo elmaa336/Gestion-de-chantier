@@ -116,9 +116,9 @@ Les schémas MCD/MLD sont disponibles dans le dossier [`uml/`](uml/).
 gestion-de-chantier/
 ├── src/            # Code source Java (model, dao, controller, view, util)
 ├── sql/            # Script database.sql de création de la base
-├── docs/           # Documents : exigences, architecture, rapport
-├── uml/            # MCD, MLD, diagrammes de classes, cas d'utilisation, séquences
-├── maquettes/      # Maquettes des écrans
+├── Doc/           # Documents : exigences, architecture, rapport
+├── Uml/            # MCD, MLD, diagrammes de classes, cas d'utilisation, séquences
+├── Maquettes/      # Maquettes des écrans
 └── README.md
 ```
 
