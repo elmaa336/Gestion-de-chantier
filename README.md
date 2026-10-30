@@ -174,7 +174,7 @@ Pour utiliser l'application sur plusieurs postes du bureau de chantier :
 - [x] Modèle de données MCD / MLD (18 tables)
 - [x] Base de données créée et testée (`Gestion_de_chantier`)
 - [x] Document d'architecture (MVC, MySQL, JDBC, réseau local)
-- [ ] Diagramme de classes global
+- [x] Diagramme de classes global
 - [ ] Diagramme de cas d'utilisation
 - [ ] Diagrammes de séquence
 - [ ] Maquettes des écrans
