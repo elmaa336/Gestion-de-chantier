@@ -1,0 +1,74 @@
+@startuml
+title Diagramme de classes - Chantiers, phases et tâches
+skinparam classAttributeIconSize 0
+
+enum EtatChantier {
+  EN_COURS
+  TERMINE
+  SUSPENDU
+  ANNULE
+}
+
+enum EtatTache {
+  A_FAIRE
+  EN_COURS
+  TERMINEE
+}
+
+enum Role {
+  DIRECTEUR
+  CONDUCTEUR_TRAVAUX
+  CHEF_CHANTIER
+  GESTIONNAIRE
+}
+
+class Utilisateur {
+  - idUtilisateur : int
+  - nom : String
+  - prenom : String
+  - login : String
+  - role : Role
+}
+
+class Chantier {
+  - idChantier : int
+  - nom : String
+  - adresse : String
+  - client : String
+  - dateDebut : LocalDate
+  - dateFinPrevue : LocalDate
+  - budgetPrevisionnel : double
+  - etat : EtatChantier
+  + calculerAvancement() : double
+  + estEnRetard() : boolean
+}
+
+class Phase {
+  - idPhase : int
+  - nom : String
+  - ordre : int
+  - dateDebut : LocalDate
+  - dateFin : LocalDate
+  + calculerAvancement() : double
+}
+
+class Tache {
+  - idTache : int
+  - nom : String
+  - description : String
+  - dateDebut : LocalDate
+  - dateFinPrevue : LocalDate
+  - avancement : double
+  - etat : EtatTache
+  + estEnRetard() : boolean
+  + mettreAJourAvancement(p : double) : void
+}
+
+Chantier "1" *-- "1..*" Phase : contient >
+Phase "1" *-- "0..*" Tache : contient >
+Chantier "0..*" --> "1" Utilisateur : est dirigé par >
+Tache "0..*" --> "0..1" Utilisateur : est confiée à >
+Chantier --> EtatChantier
+Tache --> EtatTache
+Utilisateur --> Role
+@enduml

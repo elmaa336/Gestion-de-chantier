@@ -1,0 +1,48 @@
+@startuml
+title Cas d'utilisation - Application de gestion de chantier
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Directeur" as Dir
+actor "Gestionnaire administratif\net financier" as Gest
+actor "Conducteur de travaux" as Cond
+actor "Chef de chantier" as Chef
+
+rectangle "Application de gestion de chantier" {
+  usecase "S'authentifier" as U0
+  usecase "Gérer les utilisateurs" as U1
+  usecase "Gérer les chantiers" as U2
+  usecase "Gérer les tâches\net le planning" as U3
+  usecase "Gérer les ouvriers" as U4
+  usecase "Gérer le pointage\net les salaires" as U5
+  usecase "Gérer le stock\net le matériel" as U6
+  usecase "Gérer les dépenses\net le budget" as U7
+  usecase "Consulter les alertes" as U8
+  usecase "Générer des rapports" as U9
+}
+
+Dir --> U0
+Chef --> U0
+Cond --> U0
+Gest --> U0
+
+Dir --> U1
+Dir --> U2
+Cond --> U2
+Cond --> U3
+Chef --> U3
+Cond --> U4
+Gest --> U4
+Chef --> U5
+Gest --> U5
+Chef --> U6
+Gest --> U6
+Gest --> U7
+Dir --> U7
+Dir --> U8
+Cond --> U8
+Chef --> U8
+Dir --> U9
+Cond --> U9
+Gest --> U9
+@enduml

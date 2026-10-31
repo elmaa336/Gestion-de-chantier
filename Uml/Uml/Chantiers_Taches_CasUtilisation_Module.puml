@@ -1,0 +1,59 @@
+@startuml
+title Cas d'utilisation - Module Chantiers et tâches
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Directeur" as Dir
+actor "Gestionnaire administratif\net financier" as Gest
+actor "Conducteur de travaux" as Cond
+actor "Chef de chantier" as Chef
+
+rectangle "Module Chantiers et tâches" {
+  usecase "S'authentifier" as AUTH
+  usecase "UC-01\nAjouter un chantier" as UC1
+  usecase "UC-02\nModifier un chantier" as UC2
+  usecase "UC-03\nSupprimer un chantier" as UC3
+  usecase "Confirmer la suppression" as CONF
+  usecase "UC-04\nConsulter et rechercher\nun chantier" as UC4
+  usecase "UC-05\nGérer les phases" as UC5
+  usecase "UC-06\nAjouter une tâche" as UC6
+  usecase "Affecter un responsable" as AFF
+  usecase "Modifier ou supprimer\nune tâche" as UC6B
+  usecase "UC-07\nMettre à jour l'avancement" as UC7
+  usecase "Recalculer l'avancement" as RECALC
+  usecase "UC-08\nConsulter le planning" as UC8
+  usecase "Consulter les retards" as RET
+}
+
+Dir --> AUTH
+Gest --> AUTH
+Cond --> AUTH
+Chef --> AUTH
+
+Dir --> UC1
+Dir --> UC2
+Dir --> UC3
+Dir --> UC4
+Dir --> UC8
+
+Gest --> UC4
+
+Cond --> UC1
+Cond --> UC2
+Cond --> UC3
+Cond --> UC4
+Cond --> UC5
+Cond --> UC6
+Cond --> UC6B
+Cond --> UC7
+Cond --> UC8
+
+Chef --> UC4
+Chef --> UC7
+Chef --> UC8
+
+UC3 ..> CONF : <<include>>
+UC7 ..> RECALC : <<include>>
+AFF ..> UC6 : <<extend>>
+RET ..> UC8 : <<extend>>
+@enduml
