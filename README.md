@@ -176,7 +176,7 @@ Pour utiliser l'application sur plusieurs postes du bureau de chantier :
 - [x] Document d'architecture (MVC, MySQL, JDBC, réseau local)
 - [x] Diagramme de classes global
 - [ ] Diagramme de cas d'utilisation
-- [ ] Diagrammes de séquence
+- [x] Diagrammes de séquence
 - [ ] Maquettes des écrans
 - [ ] Rapport final et synthèse
 
