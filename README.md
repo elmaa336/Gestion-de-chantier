@@ -175,7 +175,7 @@ Pour utiliser l'application sur plusieurs postes du bureau de chantier :
 - [x] Base de données créée et testée (`Gestion_de_chantier`)
 - [x] Document d'architecture (MVC, MySQL, JDBC, réseau local)
 - [x] Diagramme de classes global
-- [ ] Diagramme de cas d'utilisation
+- [x] Diagramme de cas d'utilisation
 - [x] Diagrammes de séquence
 - [x] Maquettes des écrans
 - [ ] Rapport final et synthèse
