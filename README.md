@@ -178,7 +178,7 @@ Pour utiliser l'application sur plusieurs postes du bureau de chantier :
 - [x] Diagramme de cas d'utilisation
 - [x] Diagrammes de séquence
 - [x] Maquettes des écrans
-- [ ] Rapport final et synthèse
+- [x] Rapport final et synthèse
 
 ### Critères de succès visés
 
