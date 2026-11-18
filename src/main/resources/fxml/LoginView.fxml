@@ -31,13 +31,17 @@
                          content="M 4 43 H 44 M 9 43 V 25 H 22 V 43 M 22 43 V 16 H 37 V 43 M 13 30 H 18 M 13 35 H 18 M 26 22 H 33 M 26 28 H 33 M 26 34 H 33 M 7 12 H 27 M 27 12 L 37 17 M 11 12 V 6 M 11 6 H 18 M 18 6 V 12"/>
             </StackPane>
             <VBox spacing="8.0" styleClass="login-brand-copy">
+                <Label text="PORTAIL INTERNE" styleClass="login-brand-kicker"/>
                 <Label text="Gestion de Chantier" styleClass="login-brand-title"/>
                 <Label text="Système interne de suivi des opérations"
                        wrapText="true"
                        styleClass="login-brand-subtitle"/>
             </VBox>
             <Region VBox.vgrow="ALWAYS"/>
-            <Label text="v1.0 · Environnement sécurisé" styleClass="login-brand-footer"/>
+            <VBox spacing="8.0" styleClass="login-brand-meta">
+                <Label text="CHANTIERS  ·  ÉQUIPES  ·  RESSOURCES" styleClass="login-brand-domains"/>
+                <Label text="v1.0 · Environnement sécurisé" styleClass="login-brand-footer"/>
+            </VBox>
         </VBox>
 
         <VBox prefWidth="507.0"
@@ -47,6 +51,8 @@
               styleClass="login-form-panel">
             <VBox spacing="8.0" styleClass="login-heading">
                 <Label text="Connexion" styleClass="login-title"/>
+                <Label text="Saisissez vos identifiants pour continuer."
+                       styleClass="login-subtitle"/>
             </VBox>
 
             <VBox spacing="8.0" styleClass="login-field">
@@ -66,14 +72,14 @@
                                        promptText="Votre mot de passe"
                                        onAction="#handleLogin"
                                        accessibleText="Mot de passe"
-                                       styleClass="form-input password-input-field"/>
+                                       styleClass="password-input-field"/>
                         <TextField fx:id="visiblePasswordField"
                                    promptText="Votre mot de passe"
                                    onAction="#handleLogin"
                                    accessibleText="Mot de passe"
                                    visible="false"
                                    managed="false"
-                                   styleClass="form-input password-input-field"/>
+                                   styleClass="password-input-field"/>
                     </StackPane>
                     <Button fx:id="passwordToggleButton"
                             accessibleText="Afficher le mot de passe"

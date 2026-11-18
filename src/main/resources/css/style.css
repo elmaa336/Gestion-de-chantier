@@ -39,6 +39,12 @@
     -fx-padding: 16px 0 0 0;
 }
 
+.login-brand-kicker {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #F59E0B;
+}
+
 .login-brand-title {
     -fx-font-size: 18px;
     -fx-font-weight: bold;
@@ -53,6 +59,17 @@
 .login-brand-footer {
     -fx-font-size: 11px;
     -fx-text-fill: #94A3B8;
+}
+
+.login-brand-meta {
+    -fx-padding: 16px 0 0 0;
+    -fx-border-color: #334155 transparent transparent transparent;
+}
+
+.login-brand-domains {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #CBD5E1;
 }
 
 .login-form-panel {
@@ -70,6 +87,11 @@
     -fx-font-size: 22px;
     -fx-font-weight: bold;
     -fx-text-fill: #0F172A;
+}
+
+.login-subtitle {
+    -fx-font-size: 13px;
+    -fx-text-fill: #64748B;
 }
 
 .login-field,
@@ -130,8 +152,22 @@
     -fx-border-color: transparent;
     -fx-border-insets: 0;
     -fx-border-radius: 0;
+    -fx-pref-height: 34px;
+    -fx-min-height: 34px;
+    -fx-max-height: 34px;
     -fx-effect: none;
     -fx-padding: 0 8px;
+}
+
+.login-password-input .text-field.password-input-field,
+.login-password-input .password-field.password-input-field {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent;
+    -fx-border-insets: 0;
+    -fx-border-radius: 0;
+    -fx-effect: none;
 }
 
 .password-input-field:focused {
@@ -159,7 +195,7 @@
     -fx-background-color: #F1F5F9;
 }
 
-.btn-primary {
+.button.btn-primary {
     -fx-background-color: #0F172A;
     -fx-background-radius: 6px;
     -fx-border-color: #0F172A;
@@ -171,7 +207,7 @@
     -fx-max-height: 36px;
 }
 
-.btn-primary:hover {
+.button.btn-primary:hover {
     -fx-background-color: #1E293B;
     -fx-border-color: #1E293B;
 }
@@ -425,7 +461,8 @@
     -fx-border-color: #E2E8F0;
     -fx-border-radius: 6px;
     -fx-alignment: center-left;
-    -fx-padding: 8px 16px;
+    -fx-padding: 16px;
+    -fx-min-height: 72px;
 }
 
 .quick-access-title {
@@ -434,7 +471,7 @@
     -fx-text-fill: #0F172A;
 }
 
-.quick-access-row .button {
+.quick-access-open {
     -fx-pref-height: 32px;
     -fx-min-height: 32px;
     -fx-max-height: 32px;

@@ -162,32 +162,38 @@ public class MainController {
         HBox summary = new HBox(16);
         summary.getStyleClass().add("summary-row");
         String activeUsers = "—";
-        String usersNote = "Comptes actuellement actifs";
+        String inactiveUsers = "—";
+        String totalUsers = "—";
         String loadError = null;
         try {
-            long activeCount = utilisateurDAO.listerTous().stream()
+            List<Utilisateur> allUsers = utilisateurDAO.listerTous();
+            long activeCount = allUsers.stream()
                     .filter(Utilisateur::isActif)
                     .count();
             activeUsers = Long.toString(activeCount);
+            inactiveUsers = Long.toString(allUsers.size() - activeCount);
+            totalUsers = Integer.toString(allUsers.size());
         } catch (SQLException e) {
-            usersNote = "Comptage indisponible";
             loadError = "Chargement du nombre d'utilisateurs actifs impossible : " + e.getMessage();
         }
         summary.getChildren().addAll(
-                summaryCard("Utilisateurs actifs", activeUsers, usersNote, "summary-primary"),
-                summaryCard("Chantiers", "—", "Module en attente d'intégration", ""),
-                summaryCard("Dépenses", "—", "Module en attente d'intégration", ""));
+                summaryCard("Comptes actifs", activeUsers, "Autorisés à se connecter", "summary-primary"),
+                summaryCard("Comptes inactifs", inactiveUsers, "Accès désactivé", ""),
+                summaryCard("Tous les comptes", totalUsers, "Comptes enregistrés", ""));
 
         VBox quickAccess = new VBox(8);
         Label quickAccessTitle = new Label("Accès rapides");
         quickAccessTitle.getStyleClass().add("section-title");
         quickAccess.getChildren().add(quickAccessTitle);
-        quickAccess.getChildren().addAll(
+        HBox accessRowOne = new HBox(8,
                 quickAccessRow("Utilisateurs", "Administration des comptes", "users"),
-                quickAccessRow("Chantiers", "Module en attente d'intégration", "chantiers"),
+                quickAccessRow("Chantiers", "Module en attente d'intégration", "chantiers"));
+        HBox accessRowTwo = new HBox(8,
                 quickAccessRow("Personnel & Ouvriers", "Module en attente d'intégration", "ouvriers"),
-                quickAccessRow("Matériel & Stocks", "Module en attente d'intégration", "materiaux"),
+                quickAccessRow("Matériel & Stocks", "Module en attente d'intégration", "materiaux"));
+        HBox accessRowThree = new HBox(8,
                 quickAccessRow("Dépenses", "Module en attente d'intégration", "depenses"));
+        quickAccess.getChildren().addAll(accessRowOne, accessRowTwo, accessRowThree);
 
         page.getChildren().addAll(greeting, summary, quickAccess);
         if (loadError != null) {
@@ -219,6 +225,8 @@ public class MainController {
     private HBox quickAccessRow(String title, String description, String route) {
         HBox row = new HBox(16);
         row.getStyleClass().add("quick-access-row");
+        HBox.setHgrow(row, Priority.ALWAYS);
+        row.setMaxWidth(Double.MAX_VALUE);
         VBox copy = new VBox(4);
         Label name = new Label(title);
         name.getStyleClass().add("quick-access-title");
@@ -229,6 +237,7 @@ public class MainController {
 
         Button openButton = new Button("Ouvrir");
         openButton.getStyleClass().add("btn-secondary");
+        openButton.getStyleClass().add("quick-access-open");
         openButton.setOnAction(event -> navigateTo(route));
         row.getChildren().addAll(copy, openButton);
         return row;
