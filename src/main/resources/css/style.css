@@ -358,7 +358,7 @@
     -fx-padding: 8px;
 }
 
-.nav-button {
+.nav-item {
     -fx-background-color: transparent;
     -fx-background-radius: 6px;
     -fx-border-color: transparent;
@@ -374,12 +374,12 @@
     -fx-padding: 0 8px;
 }
 
-.nav-button:hover {
+.nav-item:hover {
     -fx-background-color: #1E293B;
     -fx-text-fill: #FFFFFF;
 }
 
-.nav-button.active {
+.nav-item-active {
     -fx-background-color: #1E293B;
     -fx-border-color: transparent transparent transparent #F59E0B;
     -fx-border-radius: 6px;

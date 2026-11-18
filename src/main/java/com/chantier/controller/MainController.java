@@ -115,7 +115,7 @@ public class MainController {
         pageBreadcrumbLabel.setText(breadcrumbFor(route));
         switch (route) {
             case "dashboard" -> showDashboard();
-            case "users" -> showUsers();
+            case "users" -> showUtilisateurs();
             case "chantiers" -> showPlaceholder("Chantiers");
             case "ouvriers" -> showPlaceholder("Personnel & Ouvriers");
             case "materiaux" -> showPlaceholder("Matériel & Stocks");
@@ -127,9 +127,9 @@ public class MainController {
     private void setActiveNavigation(String route) {
         for (Node node : sidebarNav.getChildren()) {
             if (node instanceof Button button) {
-                button.getStyleClass().remove("active");
+                button.getStyleClass().remove("nav-item-active");
                 if (route.equals(button.getUserData())) {
-                    button.getStyleClass().add("active");
+                    button.getStyleClass().add("nav-item-active");
                 }
             }
         }
@@ -254,7 +254,7 @@ public class MainController {
         contentArea.getChildren().setAll(page);
     }
 
-    private void showUsers() {
+    private void showUtilisateurs() {
         roleNames.clear();
         HBox workspace = new HBox(16);
         workspace.getStyleClass().add("user-workspace");

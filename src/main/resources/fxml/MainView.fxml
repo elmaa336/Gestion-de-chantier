@@ -38,29 +38,32 @@
             <Label text="ESPACE DE TRAVAIL" styleClass="sidebar-section-label"/>
             <Button text="Tableau de bord"
                     onAction="#handleNavigation"
-                    styleClass="nav-button active"
+                    maxWidth="Infinity"
+                    styleClass="nav-item nav-item-active"
                     userData="dashboard"/>
             <Button text="Chantiers"
                     onAction="#handleNavigation"
-                    styleClass="nav-button"
+                    maxWidth="Infinity"
+                    styleClass="nav-item"
                     userData="chantiers"/>
             <Button text="Personnel &amp; Ouvriers"
                     onAction="#handleNavigation"
-                    styleClass="nav-button"
+                    styleClass="nav-item"
                     userData="ouvriers"/>
             <Button text="Matériel &amp; Stocks"
                     onAction="#handleNavigation"
-                    styleClass="nav-button"
+                    styleClass="nav-item"
                     userData="materiaux"/>
             <Button text="Dépenses"
                     onAction="#handleNavigation"
-                    styleClass="nav-button"
+                    styleClass="nav-item"
                     userData="depenses"/>
-            <Region VBox.vgrow="ALWAYS"/>
+            <Label text="ADMINISTRATION" styleClass="sidebar-section-label"/>
             <Button text="Utilisateurs"
                     onAction="#handleNavigation"
-                    styleClass="nav-button"
+                    styleClass="nav-item"
                     userData="users"/>
+            <Region VBox.vgrow="ALWAYS"/>
         </VBox>
     </left>
 
