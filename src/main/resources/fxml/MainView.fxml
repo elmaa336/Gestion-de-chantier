@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/25"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.chantier.controller.MainController"
+            stylesheets="@../css/style.css">
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="18.0" styleClass="top-bar">
+            <Label text="Gestion de Chantier" styleClass="top-title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="userInfoLabel" styleClass="user-chip"/>
+            <Button text="Déconnexion" onAction="#handleLogout" styleClass="danger-button"/>
+        </HBox>
+    </top>
+
+    <left>
+        <VBox styleClass="sidebar">
+            <Label text="GESTION DE CHANTIER" styleClass="sidebar-title"/>
+            <Button text="Tableau de bord" onAction="#handleNavigation" styleClass="nav-button" userData="dashboard"/>
+            <Button text="Chantiers" onAction="#handleNavigation" styleClass="nav-button" userData="placeholder"/>
+            <Button text="Personnel &amp; Ouvriers" onAction="#handleNavigation" styleClass="nav-button" userData="placeholder"/>
+            <Button text="Matériel &amp; Stocks" onAction="#handleNavigation" styleClass="nav-button" userData="placeholder"/>
+            <Button text="Dépenses" onAction="#handleNavigation" styleClass="nav-button" userData="placeholder"/>
+            <Button text="Utilisateurs" onAction="#handleNavigation" styleClass="nav-button" userData="users"/>
+        </VBox>
+    </left>
+
+    <center>
+        <StackPane fx:id="contentArea" styleClass="content-area">
+            <VBox alignment="CENTER_LEFT" styleClass="card welcome-card">
+                <Label text="Bienvenue dans votre espace de travail" styleClass="page-title"/>
+                <Label text="Retrouvez ici les outils essentiels pour suivre vos chantiers et vos équipes."
+                       wrapText="true"
+                       styleClass="muted-text"/>
+                <Label text="Sélectionnez un module dans le menu pour commencer."
+                       styleClass="accent-text"/>
+            </VBox>
+        </StackPane>
+    </center>
+</BorderPane>
