@@ -8,6 +8,8 @@ import com.chantier.util.SessionManager;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
@@ -18,11 +20,10 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.ColumnConstraints;
-import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -36,54 +37,67 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-/** Handles application navigation and the utilisateurs management view. */
+/** Handles the application shell, dashboard, and utilisateur administration. */
 public class MainController {
     @FXML
     private Label userInfoLabel;
+
+    @FXML
+    private Label pageBreadcrumbLabel;
+
+    @FXML
+    private VBox sidebarNav;
 
     @FXML
     private StackPane contentArea;
 
     private final UtilisateurDAO utilisateurDAO = new UtilisateurDAO();
     private final Map<Integer, String> roleNames = new HashMap<>();
+    private final ObservableList<Utilisateur> utilisateurs = FXCollections.observableArrayList();
     private TableView<Utilisateur> utilisateurTable;
+    private FilteredList<Utilisateur> filteredUtilisateurs;
+    private TextField searchField;
+    private ComboBox<String> statusFilter;
     private TextField nomField;
     private TextField loginField;
     private PasswordField passwordField;
     private ComboBox<RoleOption> roleBox;
     private CheckBox actifCheckBox;
+    private Label formModeLabel;
     private Label statusLabel;
+    private Button saveButton;
+    private Button deleteButton;
     private Utilisateur selectedUtilisateur;
+    private Utilisateur sessionUtilisateur;
+    private String sessionRole = "Rôle inconnu";
 
     @FXML
     private void initialize() {
-        Utilisateur utilisateur = SessionManager.getUtilisateur();
-        if (utilisateur == null) {
+        sessionUtilisateur = SessionManager.getUtilisateur();
+        if (sessionUtilisateur == null) {
             userInfoLabel.setText("Session non authentifiée");
-            return;
+        } else {
+            try {
+                sessionRole = findRoleName(sessionUtilisateur.getIdRole());
+            } catch (SQLException e) {
+                sessionRole = "Rôle indisponible";
+                userInfoLabel.setText(sessionUtilisateur.getNom() + " · Rôle indisponible : " + e.getMessage());
+            }
+            if (!"Rôle indisponible".equals(sessionRole)) {
+                userInfoLabel.setText(sessionUtilisateur.getNom() + " · " + sessionRole);
+            }
         }
-
-        try {
-            userInfoLabel.setText(utilisateur.getNom() + " · " + findRoleName(utilisateur.getIdRole()));
-        } catch (SQLException e) {
-            userInfoLabel.setText(utilisateur.getNom() + " · Rôle indisponible : " + e.getMessage());
-        }
+        showDashboard();
     }
 
     @FXML
     private void handleNavigation(ActionEvent event) {
         Button button = (Button) event.getSource();
-        Object destination = button.getUserData();
-        if ("users".equals(destination)) {
-            showUsers();
-        } else if ("dashboard".equals(destination)) {
-            showDashboard();
-        } else {
-            showPlaceholder(button.getText());
-        }
+        navigateTo(String.valueOf(button.getUserData()));
     }
 
     @FXML
@@ -96,75 +110,243 @@ public class MainController {
         }
     }
 
+    private void navigateTo(String route) {
+        setActiveNavigation(route);
+        pageBreadcrumbLabel.setText(breadcrumbFor(route));
+        switch (route) {
+            case "dashboard" -> showDashboard();
+            case "users" -> showUsers();
+            case "chantiers" -> showPlaceholder("Chantiers");
+            case "ouvriers" -> showPlaceholder("Personnel & Ouvriers");
+            case "materiaux" -> showPlaceholder("Matériel & Stocks");
+            case "depenses" -> showPlaceholder("Dépenses");
+            default -> showPlaceholder(route);
+        }
+    }
+
+    private void setActiveNavigation(String route) {
+        for (Node node : sidebarNav.getChildren()) {
+            if (node instanceof Button button) {
+                button.getStyleClass().remove("active");
+                if (route.equals(button.getUserData())) {
+                    button.getStyleClass().add("active");
+                }
+            }
+        }
+    }
+
+    private String breadcrumbFor(String route) {
+        return switch (route) {
+            case "users" -> "Administration / Utilisateurs";
+            case "chantiers" -> "Opérations / Chantiers";
+            case "ouvriers" -> "Équipes / Personnel & Ouvriers";
+            case "materiaux" -> "Ressources / Matériel & Stocks";
+            case "depenses" -> "Finances / Dépenses";
+            default -> "Tableau de bord";
+        };
+    }
+
     private void showDashboard() {
-        VBox welcomeCard = new VBox(14);
-        welcomeCard.getStyleClass().addAll("card", "welcome-card");
-        welcomeCard.getChildren().addAll(
-                new Label("Bienvenue dans votre espace de travail"),
-                new Label("Retrouvez ici les outils essentiels pour suivre vos chantiers et vos équipes."),
-                new Label("Sélectionnez un module dans le menu pour commencer."));
-        welcomeCard.getChildren().get(0).getStyleClass().add("page-title");
-        welcomeCard.getChildren().get(1).getStyleClass().add("muted-text");
-        welcomeCard.getChildren().get(2).getStyleClass().add("accent-text");
-        contentArea.getChildren().setAll(welcomeCard);
+        VBox page = new VBox(24);
+        page.getStyleClass().add("dashboard-page");
+
+        VBox greeting = new VBox(8);
+        Label title = new Label("Bonjour, " + (sessionUtilisateur == null
+                ? "utilisateur"
+                : sessionUtilisateur.getNom()));
+        title.getStyleClass().add("page-title");
+        Label subtitle = new Label("Connecté en tant que " + sessionRole);
+        subtitle.getStyleClass().add("page-subtitle");
+        greeting.getChildren().addAll(title, subtitle);
+
+        HBox summary = new HBox(16);
+        summary.getStyleClass().add("summary-row");
+        String activeUsers = "—";
+        String usersNote = "Comptes actuellement actifs";
+        String loadError = null;
+        try {
+            long activeCount = utilisateurDAO.listerTous().stream()
+                    .filter(Utilisateur::isActif)
+                    .count();
+            activeUsers = Long.toString(activeCount);
+        } catch (SQLException e) {
+            usersNote = "Comptage indisponible";
+            loadError = "Chargement du nombre d'utilisateurs actifs impossible : " + e.getMessage();
+        }
+        summary.getChildren().addAll(
+                summaryCard("Utilisateurs actifs", activeUsers, usersNote, "summary-primary"),
+                summaryCard("Chantiers", "—", "Module en attente d'intégration", ""),
+                summaryCard("Dépenses", "—", "Module en attente d'intégration", ""));
+
+        VBox quickAccess = new VBox(8);
+        Label quickAccessTitle = new Label("Accès rapides");
+        quickAccessTitle.getStyleClass().add("section-title");
+        quickAccess.getChildren().add(quickAccessTitle);
+        quickAccess.getChildren().addAll(
+                quickAccessRow("Utilisateurs", "Administration des comptes", "users"),
+                quickAccessRow("Chantiers", "Module en attente d'intégration", "chantiers"),
+                quickAccessRow("Personnel & Ouvriers", "Module en attente d'intégration", "ouvriers"),
+                quickAccessRow("Matériel & Stocks", "Module en attente d'intégration", "materiaux"),
+                quickAccessRow("Dépenses", "Module en attente d'intégration", "depenses"));
+
+        page.getChildren().addAll(greeting, summary, quickAccess);
+        if (loadError != null) {
+            Label error = new Label(loadError);
+            error.getStyleClass().addAll("inline-feedback", "feedback-danger");
+            page.getChildren().add(2, error);
+        }
+        contentArea.getChildren().setAll(page);
+    }
+
+    private VBox summaryCard(String title, String value, String note, String extraStyle) {
+        VBox card = new VBox(8);
+        card.getStyleClass().addAll("summary-card");
+        if (!extraStyle.isEmpty()) {
+            card.getStyleClass().add(extraStyle);
+        }
+        Label heading = new Label(title);
+        heading.getStyleClass().add("summary-label");
+        Label metric = new Label(value);
+        metric.getStyleClass().add("summary-value");
+        Label description = new Label(note);
+        description.getStyleClass().add("summary-note");
+        card.getChildren().addAll(heading, metric, description);
+        HBox.setHgrow(card, Priority.ALWAYS);
+        card.setMaxWidth(Double.MAX_VALUE);
+        return card;
+    }
+
+    private HBox quickAccessRow(String title, String description, String route) {
+        HBox row = new HBox(16);
+        row.getStyleClass().add("quick-access-row");
+        VBox copy = new VBox(4);
+        Label name = new Label(title);
+        name.getStyleClass().add("quick-access-title");
+        Label note = new Label(description);
+        note.getStyleClass().add("quick-access-note");
+        copy.getChildren().addAll(name, note);
+        HBox.setHgrow(copy, Priority.ALWAYS);
+
+        Button openButton = new Button("Ouvrir");
+        openButton.getStyleClass().add("btn-secondary");
+        openButton.setOnAction(event -> navigateTo(route));
+        row.getChildren().addAll(copy, openButton);
+        return row;
     }
 
     private void showPlaceholder(String module) {
-        VBox placeholder = new VBox(12);
-        placeholder.getStyleClass().addAll("card", "placeholder-card");
+        VBox page = new VBox(8);
+        page.getStyleClass().add("placeholder-page");
         Label title = new Label(module);
         title.getStyleClass().add("page-title");
-        Label message = new Label("Module en cours de développement");
-        message.getStyleClass().add("muted-text");
-        placeholder.getChildren().addAll(title, message);
-        contentArea.getChildren().setAll(placeholder);
+        Label message = new Label("Module en attente d'intégration");
+        message.getStyleClass().add("page-subtitle");
+        page.getChildren().addAll(title, message);
+        contentArea.getChildren().setAll(page);
     }
 
     private void showUsers() {
         roleNames.clear();
-        VBox page = new VBox(16);
-        page.getStyleClass().add("content-page");
-        Label title = new Label("Gestion des utilisateurs");
-        title.getStyleClass().add("page-title");
-        Label subtitle = new Label("Créer, consulter et mettre à jour les comptes de l'application.");
-        subtitle.getStyleClass().add("muted-text");
-        utilisateurTable = createUtilisateurTable();
-        VBox.setVgrow(utilisateurTable, Priority.ALWAYS);
+        HBox workspace = new HBox(16);
+        workspace.getStyleClass().add("user-workspace");
 
-        VBox form = createUtilisateurForm();
-        page.getChildren().addAll(title, subtitle, utilisateurTable, form);
-        contentArea.getChildren().setAll(page);
+        VBox listPanel = createUtilisateurListPanel();
+        VBox editorPanel = createUtilisateurEditor();
+        editorPanel.prefWidthProperty().bind(contentArea.widthProperty().subtract(48).multiply(0.35));
+        editorPanel.minWidthProperty().set(260);
+        HBox.setHgrow(listPanel, Priority.ALWAYS);
+        listPanel.setMaxWidth(Double.MAX_VALUE);
+        workspace.getChildren().addAll(listPanel, editorPanel);
+        contentArea.getChildren().setAll(workspace);
 
         try {
             loadRoleOptions();
             refreshUtilisateurs();
-            statusLabel.setText("Sélectionnez un utilisateur pour le modifier ou le supprimer.");
+            setInformationalFeedback("Sélectionnez un compte ou créez-en un.");
         } catch (SQLException e) {
             showDatabaseError("Chargement des utilisateurs impossible", e);
         }
     }
 
+    private VBox createUtilisateurListPanel() {
+        VBox panel = new VBox(16);
+        panel.getStyleClass().addAll("panel", "user-list-panel");
+
+        HBox heading = new HBox(8);
+        heading.getStyleClass().add("panel-heading");
+        Label title = new Label("Utilisateurs");
+        title.getStyleClass().add("section-title");
+        HBox.setHgrow(title, Priority.ALWAYS);
+        Label count = new Label("Comptes");
+        count.getStyleClass().add("quiet-badge");
+        heading.getChildren().addAll(title, count);
+
+        HBox filters = new HBox(8);
+        filters.getStyleClass().add("user-filters");
+        searchField = new TextField();
+        searchField.setPromptText("Rechercher par nom, identifiant ou rôle");
+        searchField.getStyleClass().add("form-input");
+        HBox.setHgrow(searchField, Priority.ALWAYS);
+        statusFilter = new ComboBox<>(FXCollections.observableArrayList("Tous", "Actifs", "Inactifs"));
+        statusFilter.setValue("Tous");
+        statusFilter.getStyleClass().add("form-input");
+        statusFilter.setPrefWidth(112);
+        filters.getChildren().addAll(searchField, statusFilter);
+
+        utilisateurTable = createUtilisateurTable();
+        VBox.setVgrow(utilisateurTable, Priority.ALWAYS);
+        filteredUtilisateurs = new FilteredList<>(utilisateurs, utilisateur -> true);
+        SortedList<Utilisateur> sortedUtilisateurs = new SortedList<>(filteredUtilisateurs);
+        sortedUtilisateurs.comparatorProperty().bind(utilisateurTable.comparatorProperty());
+        utilisateurTable.setItems(sortedUtilisateurs);
+
+        searchField.textProperty().addListener((observable, oldValue, newValue) -> updateUserFilter());
+        statusFilter.valueProperty().addListener((observable, oldValue, newValue) -> updateUserFilter());
+        panel.getChildren().addAll(heading, filters, utilisateurTable);
+        return panel;
+    }
+
     private TableView<Utilisateur> createUtilisateurTable() {
         TableView<Utilisateur> table = new TableView<>();
-        table.setPlaceholder(new Label("Aucun utilisateur enregistré."));
+        table.getStyleClass().add("data-table");
+        table.setPlaceholder(new Label("Aucun utilisateur trouvé."));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setFixedCellSize(40);
 
-        TableColumn<Utilisateur, String> idColumn = new TableColumn<>("ID");
-        idColumn.setCellValueFactory(cell ->
-                new ReadOnlyStringWrapper(Integer.toString(cell.getValue().getIdUser())));
-        TableColumn<Utilisateur, String> nomColumn = new TableColumn<>("Nom");
-        nomColumn.setCellValueFactory(cell ->
+        TableColumn<Utilisateur, String> nameColumn = new TableColumn<>("NOM");
+        nameColumn.setCellValueFactory(cell ->
                 new ReadOnlyStringWrapper(cell.getValue().getNom()));
-        TableColumn<Utilisateur, String> loginColumn = new TableColumn<>("Identifiant");
+        TableColumn<Utilisateur, String> loginColumn = new TableColumn<>("IDENTIFIANT");
         loginColumn.setCellValueFactory(cell ->
                 new ReadOnlyStringWrapper(cell.getValue().getLogin()));
-        TableColumn<Utilisateur, String> roleColumn = new TableColumn<>("Rôle");
+        TableColumn<Utilisateur, String> roleColumn = new TableColumn<>("RÔLE");
         roleColumn.setCellValueFactory(cell ->
                 new ReadOnlyStringWrapper(roleNames.getOrDefault(cell.getValue().getIdRole(), "Inconnu")));
-        TableColumn<Utilisateur, String> actifColumn = new TableColumn<>("Statut");
-        actifColumn.setCellValueFactory(cell ->
+        TableColumn<Utilisateur, String> statusColumn = new TableColumn<>("STATUT");
+        statusColumn.setCellValueFactory(cell ->
                 new ReadOnlyStringWrapper(cell.getValue().isActif() ? "Actif" : "Inactif"));
-        table.getColumns().addAll(List.of(idColumn, nomColumn, loginColumn, roleColumn, actifColumn));
+        statusColumn.setCellFactory(column -> new TableCell<>() {
+            private final Label statusPill = new Label();
+
+            @Override
+            protected void updateItem(String status, boolean empty) {
+                super.updateItem(status, empty);
+                if (empty || status == null) {
+                    setGraphic(null);
+                } else {
+                    statusPill.setText(status);
+                    statusPill.getStyleClass().setAll(
+                            "status-pill",
+                            "Actif".equals(status) ? "status-active" : "status-inactive");
+                    setGraphic(statusPill);
+                }
+            }
+        });
+        nameColumn.setPrefWidth(145);
+        loginColumn.setPrefWidth(120);
+        roleColumn.setPrefWidth(120);
+        statusColumn.setPrefWidth(88);
+        table.getColumns().addAll(List.of(nameColumn, loginColumn, roleColumn, statusColumn));
         table.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, newValue) -> {
             if (newValue != null) {
                 populateForm(newValue);
@@ -173,64 +355,72 @@ public class MainController {
         return table;
     }
 
-    private VBox createUtilisateurForm() {
-        VBox form = new VBox(12);
-        form.getStyleClass().add("card");
-        Label formTitle = new Label("Formulaire utilisateur");
-        formTitle.getStyleClass().add("top-title");
+    private VBox createUtilisateurEditor() {
+        VBox editor = new VBox(16);
+        editor.getStyleClass().addAll("panel", "user-editor-panel");
 
-        nomField = new TextField();
-        nomField.setPromptText("Nom complet");
-        loginField = new TextField();
-        loginField.setPromptText("Identifiant de connexion");
+        HBox heading = new HBox(8);
+        heading.getStyleClass().add("panel-heading");
+        formModeLabel = new Label("Nouvel utilisateur");
+        formModeLabel.getStyleClass().add("section-title");
+        HBox.setHgrow(formModeLabel, Priority.ALWAYS);
+        Button clearButton = new Button("Effacer");
+        clearButton.getStyleClass().add("btn-secondary");
+        clearButton.setOnAction(event -> clearForm());
+        heading.getChildren().addAll(formModeLabel, clearButton);
+
+        nomField = textInput("Nom complet");
+        loginField = textInput("Identifiant de connexion");
         passwordField = new PasswordField();
-        passwordField.setPromptText("Mot de passe (obligatoire à la création)");
+        passwordField.setPromptText("Obligatoire à la création");
+        passwordField.getStyleClass().add("form-input");
         roleBox = new ComboBox<>();
         roleBox.setPromptText("Sélectionner un rôle");
+        roleBox.getStyleClass().add("form-input");
         roleBox.setMaxWidth(Double.MAX_VALUE);
         actifCheckBox = new CheckBox("Compte actif");
         actifCheckBox.setSelected(true);
 
-        GridPane fields = new GridPane();
-        fields.getStyleClass().add("form-grid");
-        ColumnConstraints firstColumn = new ColumnConstraints();
-        firstColumn.setPercentWidth(50);
-        firstColumn.setHgrow(Priority.ALWAYS);
-        ColumnConstraints secondColumn = new ColumnConstraints();
-        secondColumn.setPercentWidth(50);
-        secondColumn.setHgrow(Priority.ALWAYS);
-        fields.getColumnConstraints().addAll(firstColumn, secondColumn);
-        fields.add(fieldGroup("Nom complet", nomField), 0, 0);
-        fields.add(fieldGroup("Identifiant", loginField), 1, 0);
-        fields.add(fieldGroup("Mot de passe", passwordField), 0, 1);
-        fields.add(fieldGroup("Rôle", roleBox), 1, 1);
-        fields.add(actifCheckBox, 0, 2);
+        VBox fields = new VBox(16,
+                fieldGroup("Nom complet", nomField),
+                fieldGroup("Identifiant", loginField),
+                fieldGroup("Mot de passe", passwordField),
+                fieldGroup("Rôle", roleBox),
+                actifCheckBox);
+        fields.getStyleClass().add("editor-fields");
 
-        Button addButton = new Button("Ajouter");
-        addButton.getStyleClass().add("primary-button");
-        addButton.setOnAction(event -> addUtilisateur());
-        Button updateButton = new Button("Enregistrer les modifications");
-        updateButton.setOnAction(event -> updateUtilisateur());
-        Button deleteButton = new Button("Supprimer");
-        deleteButton.getStyleClass().add("danger-button");
+        saveButton = new Button("Créer");
+        saveButton.getStyleClass().add("btn-primary");
+        saveButton.setMaxWidth(Double.MAX_VALUE);
+        saveButton.setOnAction(event -> saveUtilisateur());
+        deleteButton = new Button("Supprimer");
+        deleteButton.getStyleClass().add("btn-danger-ghost");
+        deleteButton.setMaxWidth(Double.MAX_VALUE);
+        deleteButton.setDisable(true);
         deleteButton.setOnAction(event -> deleteUtilisateur());
-        Button clearButton = new Button("Effacer");
-        clearButton.setOnAction(event -> clearForm());
+        HBox actions = new HBox(8, saveButton, deleteButton);
+        HBox.setHgrow(saveButton, Priority.ALWAYS);
+        HBox.setHgrow(deleteButton, Priority.ALWAYS);
 
-        HBox actions = new HBox(10, addButton, updateButton, deleteButton, clearButton);
-        actions.getStyleClass().add("form-actions");
         statusLabel = new Label();
-        statusLabel.getStyleClass().add("status-message");
         statusLabel.setWrapText(true);
-        form.getChildren().addAll(formTitle, fields, actions, statusLabel);
-        return form;
+        statusLabel.getStyleClass().add("inline-feedback");
+        editor.getChildren().addAll(heading, fields, actions, statusLabel);
+        return editor;
+    }
+
+    private TextField textInput(String prompt) {
+        TextField field = new TextField();
+        field.setPromptText(prompt);
+        field.getStyleClass().add("form-input");
+        return field;
     }
 
     private VBox fieldGroup(String labelText, Node field) {
         Label label = new Label(labelText);
         label.getStyleClass().add("field-label");
-        VBox group = new VBox(6, label, field);
-        GridPane.setHgrow(group, Priority.ALWAYS);
+        VBox group = new VBox(8, label, field);
+        group.getStyleClass().add("field-group");
         return group;
     }
 
@@ -250,61 +440,69 @@ public class MainController {
     }
 
     private void refreshUtilisateurs() throws SQLException {
-        ObservableList<Utilisateur> utilisateurs =
-                FXCollections.observableArrayList(utilisateurDAO.listerTous());
-        utilisateurTable.setItems(utilisateurs);
+        utilisateurs.setAll(utilisateurDAO.listerTous());
+        updateUserFilter();
     }
 
-    private void addUtilisateur() {
-        if (!validateForm(true)) {
+    private void updateUserFilter() {
+        if (filteredUtilisateurs == null || searchField == null || statusFilter == null) {
+            return;
+        }
+        String query = searchField.getText().trim().toLowerCase(Locale.ROOT);
+        String status = statusFilter.getValue();
+        filteredUtilisateurs.setPredicate(utilisateur -> {
+            boolean matchesStatus = "Actifs".equals(status)
+                    ? utilisateur.isActif()
+                    : !"Inactifs".equals(status) || !utilisateur.isActif();
+            String role = roleNames.getOrDefault(utilisateur.getIdRole(), "Inconnu").toLowerCase(Locale.ROOT);
+            boolean matchesQuery = query.isEmpty()
+                    || utilisateur.getNom().toLowerCase(Locale.ROOT).contains(query)
+                    || utilisateur.getLogin().toLowerCase(Locale.ROOT).contains(query)
+                    || role.contains(query);
+            return matchesStatus && matchesQuery;
+        });
+    }
+
+    private void saveUtilisateur() {
+        boolean creating = selectedUtilisateur == null;
+        if (!validateForm(creating)) {
             return;
         }
         Utilisateur utilisateur = formUtilisateur();
         try {
-            utilisateurDAO.ajouter(utilisateur);
-            refreshUtilisateurs();
-            clearForm();
-            statusLabel.setText("Utilisateur ajouté avec succès.");
-        } catch (SQLException e) {
-            showDatabaseError("Ajout de l'utilisateur impossible", e);
-        }
-    }
-
-    private void updateUtilisateur() {
-        if (selectedUtilisateur == null) {
-            statusLabel.setText("Sélectionnez un utilisateur à modifier.");
-            return;
-        }
-        if (!validateForm(false)) {
-            return;
-        }
-        Utilisateur utilisateur = formUtilisateur();
-        utilisateur.setIdUser(selectedUtilisateur.getIdUser());
-        if (passwordField.getText().isEmpty()) {
-            utilisateur.setMotDePasseHash(selectedUtilisateur.getMotDePasseHash());
-        }
-        try {
-            if (utilisateurDAO.modifier(utilisateur)) {
+            if (creating) {
+                utilisateurDAO.ajouter(utilisateur);
                 refreshUtilisateurs();
                 clearForm();
-                statusLabel.setText("Utilisateur mis à jour avec succès.");
+                setFormFeedback("Utilisateur créé.", true);
             } else {
-                statusLabel.setText("Aucun utilisateur correspondant n'a été modifié.");
+                utilisateur.setIdUser(selectedUtilisateur.getIdUser());
+                if (passwordField.getText().isEmpty()) {
+                    utilisateur.setMotDePasseHash(selectedUtilisateur.getMotDePasseHash());
+                }
+                if (utilisateurDAO.modifier(utilisateur)) {
+                    refreshUtilisateurs();
+                    clearForm();
+                    setFormFeedback("Modifications enregistrées.", true);
+                } else {
+                    setFormFeedback("Aucun utilisateur correspondant n'a été modifié.", false);
+                }
             }
         } catch (SQLException e) {
-            showDatabaseError("Modification de l'utilisateur impossible", e);
+            showDatabaseError(creating ? "Création de l'utilisateur impossible" :
+                    "Modification de l'utilisateur impossible", e);
         }
     }
 
     private void deleteUtilisateur() {
         if (selectedUtilisateur == null) {
-            statusLabel.setText("Sélectionnez un utilisateur à supprimer.");
+            setFormFeedback("Sélectionnez un utilisateur à supprimer.", false);
             return;
         }
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
         confirmation.setTitle("Supprimer l'utilisateur");
         confirmation.setHeaderText("Confirmer la suppression");
-        confirmation.setContentText("Voulez-vous supprimer le compte « " + selectedUtilisateur.getLogin() + " » ?");
+        confirmation.setContentText("Supprimer le compte « " + selectedUtilisateur.getLogin() + " » ?");
         Optional<ButtonType> answer = confirmation.showAndWait();
         if (answer.isEmpty() || answer.get() != ButtonType.OK) {
             return;
@@ -313,9 +511,9 @@ public class MainController {
             if (utilisateurDAO.supprimer(selectedUtilisateur.getIdUser())) {
                 refreshUtilisateurs();
                 clearForm();
-                statusLabel.setText("Utilisateur supprimé avec succès.");
+                setFormFeedback("Utilisateur supprimé.", true);
             } else {
-                statusLabel.setText("Aucun utilisateur correspondant n'a été supprimé.");
+                setFormFeedback("Aucun utilisateur correspondant n'a été supprimé.", false);
             }
         } catch (SQLException e) {
             showDatabaseError("Suppression de l'utilisateur impossible", e);
@@ -324,15 +522,15 @@ public class MainController {
 
     private boolean validateForm(boolean passwordRequired) {
         if (nomField.getText().isBlank() || loginField.getText().isBlank()) {
-            statusLabel.setText("Le nom et l'identifiant sont obligatoires.");
+            setFormFeedback("Le nom et l'identifiant sont obligatoires.", false);
             return false;
         }
         if (passwordRequired && passwordField.getText().isBlank()) {
-            statusLabel.setText("Le mot de passe est obligatoire pour créer un compte.");
+            setFormFeedback("Le mot de passe est obligatoire pour créer un compte.", false);
             return false;
         }
         if (roleBox.getValue() == null) {
-            statusLabel.setText("Veuillez sélectionner un rôle.");
+            setFormFeedback("Veuillez sélectionner un rôle.", false);
             return false;
         }
         return true;
@@ -350,25 +548,58 @@ public class MainController {
 
     private void populateForm(Utilisateur utilisateur) {
         selectedUtilisateur = utilisateur;
+        formModeLabel.setText("Modifier l'utilisateur");
+        saveButton.setText("Enregistrer");
+        deleteButton.setDisable(false);
         nomField.setText(utilisateur.getNom());
         loginField.setText(utilisateur.getLogin());
         passwordField.clear();
+        passwordField.setPromptText("Laisser vide pour conserver");
         actifCheckBox.setSelected(utilisateur.isActif());
         roleBox.getItems().stream()
                 .filter(role -> role.id() == utilisateur.getIdRole())
                 .findFirst()
                 .ifPresent(roleBox::setValue);
-        statusLabel.setText("Mot de passe inchangé si le champ reste vide.");
+        setInformationalFeedback("Mot de passe inchangé si le champ reste vide.");
     }
 
     private void clearForm() {
         selectedUtilisateur = null;
-        utilisateurTable.getSelectionModel().clearSelection();
+        if (utilisateurTable != null) {
+            utilisateurTable.getSelectionModel().clearSelection();
+        }
         nomField.clear();
         loginField.clear();
         passwordField.clear();
+        passwordField.setPromptText("Obligatoire à la création");
         roleBox.getSelectionModel().clearSelection();
         actifCheckBox.setSelected(true);
+        formModeLabel.setText("Nouvel utilisateur");
+        saveButton.setText("Créer");
+        deleteButton.setDisable(true);
+        setFormFeedback("", false);
+    }
+
+    private void setFormFeedback(String message, boolean success) {
+        if (statusLabel == null) {
+            return;
+        }
+        statusLabel.setText(message);
+        statusLabel.getStyleClass().removeAll("feedback-success", "feedback-danger", "feedback-info");
+        if (!message.isEmpty()) {
+            statusLabel.getStyleClass().add(success ? "feedback-success" : "feedback-danger");
+        }
+    }
+
+    private void setInformationalFeedback(String message) {
+        if (statusLabel == null) {
+            return;
+        }
+        statusLabel.setText(message);
+        statusLabel.getStyleClass().removeAll("feedback-success", "feedback-danger", "feedback-info");
+        if (!message.isEmpty()) {
+            statusLabel.getStyleClass().add("feedback-info");
+        }
     }
 
     private String findRoleName(int idRole) throws SQLException {
@@ -383,7 +614,7 @@ public class MainController {
     }
 
     private void showDatabaseError(String action, SQLException exception) {
-        statusLabel.setText(action + " : " + exception.getMessage());
+        setFormFeedback(action + " : " + exception.getMessage(), false);
     }
 
     private record RoleOption(int id, String name) {
