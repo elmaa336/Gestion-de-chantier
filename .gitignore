@@ -27,3 +27,5 @@ target/
 *.iml
 .vscode/
 src/main/resources/db.properties
+
+Archives/
