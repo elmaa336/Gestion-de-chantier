@@ -153,7 +153,7 @@ public class MainController {
             case "chantiers" -> showChantiers();
             case "ouvriers" -> showOuvriers();
             case "materiaux" -> showPlaceholder("Matériel & Stocks");
-            case "depenses" -> showPlaceholder("Dépenses");
+            case "depenses" -> showDepenses();
             default -> showPlaceholder(route);
         }
     }
@@ -179,6 +179,32 @@ public class MainController {
             alert.setTitle("Erreur");
             alert.setHeaderText(
                     "Impossible d'ouvrir Gestion des ouvriers"
+            );
+            alert.setContentText(e.getMessage());
+            alert.showAndWait();
+        }
+    }
+    private void showDepenses() {
+
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource(
+                            "/com/chantier/view/fxml/DepenseView.fxml"
+                    )
+            );
+    
+            Parent view = loader.load();
+    
+            contentArea.getChildren().setAll(view);
+    
+        } catch (IOException | RuntimeException e) {
+    
+            e.printStackTrace();
+    
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Erreur");
+            alert.setHeaderText(
+                    "Impossible d'ouvrir Gestion des dépenses"
             );
             alert.setContentText(e.getMessage());
             alert.showAndWait();
