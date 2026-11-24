@@ -1,4 +1,3 @@
-
 package com.chantier.controller;
 
 import com.chantier.MainApp;
@@ -6,6 +5,10 @@ import com.chantier.dao.UtilisateurDAO;
 import com.chantier.model.Utilisateur;
 import com.chantier.util.DatabaseConnection;
 import com.chantier.util.SessionManager;
+import com.chantier.stock.view.StockView;
+import com.chantier.stock.view.MaterielView;
+import com.chantier.stock.view.DepensesView;
+import com.chantier.stock.view.Ui;
 
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
@@ -28,6 +31,9 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -152,10 +158,36 @@ public class MainController {
             case "users" -> showUtilisateurs();
             case "chantiers" -> showChantiers();
             case "ouvriers" -> showOuvriers();
-            case "materiaux" -> showPlaceholder("Matériel & Stocks");
-            case "depenses" -> showPlaceholder("Dépenses");
+            case "materiaux" -> showStockEtMateriel();
+            case "depenses" -> showDepensesEtBudget();
             default -> showPlaceholder(route);
         }
+    }
+
+    /** Intègre les écrans Stock et Matériel dans l'application commune. */
+    private void showStockEtMateriel() {
+        Ui.installerStyles(contentArea.getScene());
+
+        TabPane tabs = new TabPane();
+        Tab stockTab = new Tab("Stock et mouvements", creerPageStock(new StockView()));
+        Tab materielTab = new Tab("Matériel et affectations", creerPageStock(new MaterielView()));
+        stockTab.setClosable(false);
+        materielTab.setClosable(false);
+        tabs.getTabs().addAll(stockTab, materielTab);
+        contentArea.getChildren().setAll(tabs);
+    }
+
+    /** Intègre l'écran Dépenses et Budget sans ouvrir une seconde fenêtre. */
+    private void showDepensesEtBudget() {
+        Ui.installerStyles(contentArea.getScene());
+        contentArea.getChildren().setAll(creerPageStock(new DepensesView()));
+    }
+
+    private ScrollPane creerPageStock(Node page) {
+        ScrollPane scroll = new ScrollPane(page);
+        scroll.setFitToWidth(true);
+        scroll.getStyleClass().add("stock-content-scroll");
+        return scroll;
     }
 
     private void showOuvriers() {
@@ -345,7 +377,7 @@ public class MainController {
                 ),
                 quickAccessRow(
                         "Matériel & Stocks",
-                        "Module en attente d'intégration",
+                        "Gestion du stock, matériel et affectations",
                         "materiaux"
                 )
         );
@@ -354,7 +386,7 @@ public class MainController {
                 8,
                 quickAccessRow(
                         "Dépenses",
-                        "Module en attente d'intégration",
+                        "Dépenses et budget des chantiers",
                         "depenses"
                 )
         );
