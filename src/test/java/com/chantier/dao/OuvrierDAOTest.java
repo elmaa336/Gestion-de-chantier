@@ -3,9 +3,9 @@ package com.chantier.dao;
 
 import com.chantier.model.Ouvrier;
 import org.junit.jupiter.api.Test;
+import com.chantier.util.DatabaseConnection;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.util.List;
 import java.util.UUID;
 
@@ -16,11 +16,7 @@ public class OuvrierDAOTest {
     private final OuvrierDAO dao = new OuvrierDAO();
 
     private Connection getConnection() throws Exception {
-        return DriverManager.getConnection(
-            "jdbc:mysql://localhost:3306/gestion_de_chantier",
-            "root",
-            "abdellah"
-        );
+        return DatabaseConnection.getInstance().getConnection();
     }
 
     @Test
