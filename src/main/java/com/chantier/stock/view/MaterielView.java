@@ -1,0 +1,104 @@
+package com.chantier.stock.view;
+
+import com.chantier.stock.controller.MaterielController;
+import com.chantier.stock.model.Materiel;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.geometry.Pos;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import java.util.List;
+import java.util.function.Function;
+
+public class MaterielView extends VBox {
+    private final MaterielController controller=new MaterielController();
+    private final TableView<Materiel> tableau=new TableView<>();
+    private final Label total=new Label("—");
+    private final Label disponible=new Label("—");
+    private final Label affecte=new Label("—");
+
+    public MaterielView() {
+        getStyleClass().addAll("stock-page","dashboard-page");
+        VBox titres=new VBox(5,Ui.titre("Gestion du matériel"),
+            Ui.sousTitre("Équipements réutilisables, disponibilité et affectations"));
+        HBox indicateurs=new HBox(12,carte("Matériels",total),carte("Disponibles",disponible),carte("Indisponibles",affecte));
+        indicateurs.getStyleClass().add("summary-row");
+        indicateurs.getChildren().forEach(n->HBox.setHgrow(n,Priority.ALWAYS));
+
+        TableColumn<Materiel,String> etat=col("Disponible",m->m.disponible()?"Oui":"Non");
+        etat.setCellFactory(c->new TableCell<>() {
+            final Label badge=new Label();
+            @Override protected void updateItem(String value,boolean empty){
+                super.updateItem(value,empty);
+                if(empty||value==null){setGraphic(null);return;}
+                badge.setText(value);
+                badge.getStyleClass().setAll("status-pill",value.equals("Oui")?"status-active":"status-inactive");
+                setGraphic(badge);setText(null);
+            }
+        });
+        tableau.getColumns().addAll(col("ID",m->""+m.id()),col("Nom",Materiel::nom),
+            col("Référence",Materiel::reference),col("État",Materiel::etat),etat);
+        tableau.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        tableau.getStyleClass().add("data-table");
+        tableau.setMinHeight(390);
+
+        Button ajouter=new Button("+ Ajouter");Ui.button(ajouter,"btn-primary");
+        Button modifier=new Button("Modifier");Ui.button(modifier,"btn-secondary");
+        Button supprimer=new Button("Supprimer");Ui.button(supprimer,"btn-danger-ghost");
+        Button attribuer=new Button("Affecter à un chantier");Ui.button(attribuer,"btn-secondary");
+        Button liberer=new Button("Libérer");Ui.button(liberer,"btn-secondary");
+        Button actualiser=new Button("Actualiser");Ui.button(actualiser,"btn-secondary");
+        ajouter.setOnAction(e->formulaire(null));
+        modifier.setOnAction(e->{var m=selection();if(m!=null)formulaire(m);});
+        supprimer.setOnAction(e->{var m=selection();if(m!=null&&Ui.confirmer("Supprimer ce matériel ?")){
+            try{controller.supprimer(m.id());charger();}catch(Exception ex){Ui.erreur(ex);}}});
+        attribuer.setOnAction(e->{var m=selection();if(m!=null){try{
+            Integer id=Ui.demanderEntier("Affectation","ID du chantier destinataire :");
+            if(id!=null){controller.affecter(m.id(),id);charger();Ui.info("Matériel affecté.");}
+        }catch(Exception ex){Ui.erreur(ex);}}});
+        liberer.setOnAction(e->{var m=selection();if(m!=null){try{
+            controller.liberer(m.id());charger();Ui.info("Matériel libéré.");
+        }catch(Exception ex){Ui.erreur(ex);}}});
+        actualiser.setOnAction(e->charger());
+        HBox boutons=new HBox(8,ajouter,modifier,supprimer,attribuer,liberer,actualiser);
+        boutons.getStyleClass().add("stock-actions");
+        VBox tableauPanel=new VBox(15,Ui.labelChamp("Inventaire des équipements"),tableau,boutons);
+        tableauPanel.getStyleClass().add("panel");
+        getChildren().addAll(titres,indicateurs,tableauPanel);
+        charger();
+    }
+    private VBox carte(String label,Label valeur) {
+        Label l=new Label(label);l.getStyleClass().add("summary-label");
+        valeur.getStyleClass().add("summary-value");
+        VBox card=new VBox(9,l,valeur);card.getStyleClass().add("summary-card");
+        card.setMaxWidth(Double.MAX_VALUE);return card;
+    }
+    private TableColumn<Materiel,String> col(String titre,Function<Materiel,String> fn) {
+        TableColumn<Materiel,String> c=new TableColumn<>(titre);
+        c.setCellValueFactory(r->new SimpleStringProperty(fn.apply(r.getValue())));return c;
+    }
+    private Materiel selection() {
+        Materiel m=tableau.getSelectionModel().getSelectedItem();
+        if(m==null)Ui.info("Sélectionnez un matériel.");return m;
+    }
+    private void charger() {
+        try {
+            List<Materiel> data=controller.lister();
+            tableau.setItems(FXCollections.observableArrayList(data));
+            total.setText(String.valueOf(data.size()));
+            disponible.setText(String.valueOf(data.stream().filter(Materiel::disponible).count()));
+            affecte.setText(String.valueOf(data.stream().filter(m->!m.disponible()).count()));
+        }catch(Exception e){Ui.erreur(e);}
+    }
+    private void formulaire(Materiel materiel) {
+        String[] v=Ui.formulaire(materiel==null?"Ajouter matériel":"Modifier matériel",
+            new String[]{"Nom","Référence","État"},
+            materiel==null?new String[]{"","","Bon état"}:new String[]{materiel.nom(),materiel.reference(),materiel.etat()});
+        if(v==null)return;
+        try {
+            if(materiel==null)controller.ajouter(v[0],v[1],v[2]);
+            else controller.modifier(materiel.id(),v[0],v[1],v[2]);
+            charger();
+        }catch(Exception e){Ui.erreur(e);}
+    }
+}

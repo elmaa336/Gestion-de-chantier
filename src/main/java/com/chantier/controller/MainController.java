@@ -1,4 +1,3 @@
-
 package com.chantier.controller;
 
 import com.chantier.MainApp;
@@ -9,6 +8,10 @@ import com.chantier.model.Ouvrier;
 import com.chantier.model.Utilisateur;
 import com.chantier.util.DatabaseConnection;
 import com.chantier.util.SessionManager;
+import com.chantier.stock.view.StockView;
+import com.chantier.stock.view.MaterielView;
+import com.chantier.stock.view.DepensesView;
+import com.chantier.stock.view.Ui;
 
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
@@ -37,6 +40,8 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.chart.PieChart;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -211,10 +216,32 @@ public class MainController {
             case "users" -> showUtilisateurs();
             case "chantiers" -> showChantiers();
             case "ouvriers" -> showOuvriers();
-            case "materiaux" -> showPlaceholder("Matériel & Stocks");
+            case "materiaux" -> showStockEtMateriel();
             case "depenses" -> showDepenses();
             default -> showPlaceholder(route);
         }
+    }
+
+    /** Intègre les écrans Stock et Matériel dans l'application commune. */
+    private void showStockEtMateriel() {
+        Ui.installerStyles(contentArea.getScene());
+
+        TabPane tabs = new TabPane();
+        Tab stockTab = new Tab("Stock et mouvements", creerPageStock(new StockView()));
+        Tab materielTab = new Tab("Matériel et affectations", creerPageStock(new MaterielView()));
+        Tab budgetTab = new Tab("Budget et dépenses - Chaima", creerPageStock(new DepensesView()));
+        stockTab.setClosable(false);
+        materielTab.setClosable(false);
+        budgetTab.setClosable(false);
+        tabs.getTabs().addAll(stockTab, materielTab, budgetTab);
+        contentArea.getChildren().setAll(tabs);
+    }
+
+    private ScrollPane creerPageStock(Node page) {
+        ScrollPane scroll = new ScrollPane(page);
+        scroll.setFitToWidth(true);
+        scroll.getStyleClass().add("stock-content-scroll");
+        return scroll;
     }
 
     private void showOuvriers() {
