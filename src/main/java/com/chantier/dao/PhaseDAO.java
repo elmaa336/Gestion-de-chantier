@@ -1,4 +1,4 @@
-﻿package com.chantier.dao;
+package com.chantier.dao;
 
 import com.chantier.model.Phase;
 import com.chantier.util.DatabaseConnection;
