@@ -150,7 +150,7 @@ public class MainController {
         switch (route) {
             case "dashboard" -> showDashboard();
             case "users" -> showUtilisateurs();
-            case "chantiers" -> showPlaceholder("Chantiers");
+            case "chantiers" -> showChantiers();
             case "ouvriers" -> showOuvriers();
             case "materiaux" -> showPlaceholder("Matériel & Stocks");
             case "depenses" -> showPlaceholder("Dépenses");
@@ -179,6 +179,33 @@ public class MainController {
             alert.setTitle("Erreur");
             alert.setHeaderText(
                     "Impossible d'ouvrir Gestion des ouvriers"
+            );
+            alert.setContentText(e.getMessage());
+            alert.showAndWait();
+        }
+    }
+
+    private void showChantiers() {
+
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource(
+                            "/com/chantier/view/fxml/ChantierView.fxml"
+                    )
+            );
+
+            Parent view = loader.load();
+
+            contentArea.getChildren().setAll(view);
+
+        } catch (IOException | RuntimeException e) {
+
+            e.printStackTrace();
+
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Erreur");
+            alert.setHeaderText(
+                    "Impossible d'ouvrir Gestion des chantiers"
             );
             alert.setContentText(e.getMessage());
             alert.showAndWait();
@@ -1187,7 +1214,6 @@ public class MainController {
         ) {
 
             statement.setInt(1, idRole);
-
             try (
                     ResultSet resultSet =
                             statement.executeQuery()
