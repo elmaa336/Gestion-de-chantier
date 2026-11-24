@@ -95,6 +95,7 @@ INSERT INTO `categorie_depense` (`id_categorie`, `libelle`) VALUES
 CREATE TABLE `chantier` (
   `id_chantier` int(11) NOT NULL,
   `nom` varchar(150) NOT NULL,
+  `client` varchar(150) NOT NULL,
   `adresse` text DEFAULT NULL,
   `budget_previsionnel` decimal(15,2) DEFAULT 0.00,
   `etat` varchar(50) DEFAULT 'En cours',
@@ -296,7 +297,7 @@ INSERT INTO `role` (`id_role`, `libelle`) VALUES
 CREATE TABLE `tache` (
   `id_tache` int(11) NOT NULL,
   `id_phase` int(11) NOT NULL,
-  `id_responsable` int(11) DEFAULT NULL,
+  `id_ouvrier_responsable` int(11) DEFAULT NULL,
   `titre` varchar(150) NOT NULL,
   `date_debut` date DEFAULT NULL,
   `date_fin_prevue` date DEFAULT NULL,
@@ -460,7 +461,7 @@ ALTER TABLE `role`
 ALTER TABLE `tache`
   ADD PRIMARY KEY (`id_tache`),
   ADD KEY `fk_tache_phase` (`id_phase`),
-  ADD KEY `fk_tache_resp` (`id_responsable`);
+  ADD KEY `idx_tache_ouvrier_responsable` (`id_ouvrier_responsable`);
 
 --
 -- Index pour la table `utilisateur`
@@ -611,7 +612,7 @@ ALTER TABLE `alerte`
 -- Contraintes pour la table `chantier`
 --
 ALTER TABLE `chantier`
-  ADD CONSTRAINT `fk_chantier_chef` FOREIGN KEY (`id_chef`) REFERENCES `utilisateur` (`id_user`) ON DELETE SET NULL,
+  ADD CONSTRAINT `fk_chantier_chef` FOREIGN KEY (`id_chef`) REFERENCES `ouvrier` (`id_ouvrier`) ON DELETE SET NULL,
   ADD CONSTRAINT `fk_chantier_conducteur` FOREIGN KEY (`id_conducteur`) REFERENCES `utilisateur` (`id_user`) ON DELETE SET NULL;
 
 --
@@ -663,7 +664,7 @@ ALTER TABLE `pointage`
 --
 ALTER TABLE `tache`
   ADD CONSTRAINT `fk_tache_phase` FOREIGN KEY (`id_phase`) REFERENCES `phase` (`id_phase`) ON DELETE CASCADE,
-  ADD CONSTRAINT `fk_tache_resp` FOREIGN KEY (`id_responsable`) REFERENCES `utilisateur` (`id_user`) ON DELETE SET NULL;
+  ADD CONSTRAINT `fk_tache_ouvrier_responsable` FOREIGN KEY (`id_ouvrier_responsable`) REFERENCES `ouvrier` (`id_ouvrier`) ON DELETE SET NULL;
 
 --
 -- Contraintes pour la table `utilisateur`

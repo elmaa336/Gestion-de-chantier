@@ -16,16 +16,15 @@
             styleClass="app-shell">
     <top>
         <HBox styleClass="app-header">
-            <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="sidebar-brand">
-                <SVGPath styleClass="sidebar-brand-mark"
-                         content="M 2 20 H 22 M 5 20 V 10 H 12 V 20 M 12 20 V 5 H 19 V 20 M 7 13 H 10 M 15 9 H 17 M 15 13 H 17"/>
-                <Label text="GESTION DE CHANTIER" styleClass="sidebar-brand-title"/>
-            </HBox>
-
             <HBox alignment="CENTER_LEFT" spacing="16.0" HBox.hgrow="ALWAYS" styleClass="top-bar">
                 <Label fx:id="pageBreadcrumbLabel" text="Tableau de bord" styleClass="breadcrumb-title"/>
                 <Region HBox.hgrow="ALWAYS"/>
+                <Button text="🔔" accessibleText="Notifications" styleClass="notification-button" onAction="#handleNotifications"/>
+                <Label fx:id="userAvatarLabel" text="MO" styleClass="top-avatar"/>
                 <Label fx:id="userInfoLabel" styleClass="user-chip"/>
+                <Button text="+ Nouveau chantier"
+                        onAction="#handleNewChantier"
+                        styleClass="btn-accent new-project-button"/>
                 <Button text="Déconnexion"
                         onAction="#handleLogout"
                         styleClass="btn-secondary logout-button"/>
@@ -35,35 +34,48 @@
 
     <left>
         <VBox fx:id="sidebarNav" styleClass="sidebar">
+            <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="sidebar-brand">
+                <SVGPath styleClass="sidebar-brand-mark"
+                         content="M 2 20 H 22 M 5 20 V 10 H 12 V 20 M 12 20 V 5 H 19 V 20 M 7 13 H 10 M 15 9 H 17 M 15 13 H 17"/>
+                <Label text="GESTION DE CHANTIER" styleClass="sidebar-brand-title"/>
+            </HBox>
             <Label text="ESPACE DE TRAVAIL" styleClass="sidebar-section-label"/>
-            <Button text="Tableau de bord"
+            <Button text="▦  Tableau de bord"
                     onAction="#handleNavigation"
                     maxWidth="Infinity"
                     styleClass="nav-item nav-item-active"
                     userData="dashboard"/>
-            <Button text="Chantiers"
+            <Button text="⌂  Chantiers"
                     onAction="#handleNavigation"
                     maxWidth="Infinity"
                     styleClass="nav-item"
                     userData="chantiers"/>
-            <Button text="Personnel &amp; Ouvriers"
+            <Button text="♙  Personnel &amp; Ouvriers"
                     onAction="#handleNavigation"
                     styleClass="nav-item"
                     userData="ouvriers"/>
-            <Button text="Matériel &amp; Stocks"
+            <Button text="▣  Matériel &amp; Stocks"
                     onAction="#handleNavigation"
                     styleClass="nav-item"
                     userData="materiaux"/>
-            <Button text="Dépenses"
+            <Button text="€  Dépenses"
                     onAction="#handleNavigation"
                     styleClass="nav-item"
                     userData="depenses"/>
             <Label text="ADMINISTRATION" styleClass="sidebar-section-label"/>
-            <Button text="Utilisateurs"
+            <Button text="⚙  Utilisateurs"
                     onAction="#handleNavigation"
                     styleClass="nav-item"
                     userData="users"/>
             <Region VBox.vgrow="ALWAYS"/>
+            <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="sidebar-profile">
+                <Label fx:id="sidebarAvatarLabel" text="MO" styleClass="sidebar-avatar"/>
+                <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                    <Label fx:id="sidebarProfileName" text="Utilisateur" styleClass="sidebar-profile-name"/>
+                    <Label fx:id="sidebarProfileRole" text="Session" styleClass="sidebar-profile-role"/>
+                </VBox>
+                <Button text="↪" onAction="#handleLogout" styleClass="sidebar-logout"/>
+            </HBox>
         </VBox>
     </left>
 
