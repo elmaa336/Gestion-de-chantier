@@ -256,20 +256,29 @@ public class MainController {
     
             contentArea.getChildren().setAll(view);
     
-        } catch (IOException | RuntimeException e) {
-    
-            e.printStackTrace();
-    
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.setTitle("Erreur");
-            alert.setHeaderText(
-                    "Impossible d'ouvrir Gestion des dépenses"
-            );
-            alert.setContentText(e.getMessage());
-            alert.showAndWait();
-        }
-    }
+        
+        } catch (Exception e) {
+                java.io.StringWriter sw = new java.io.StringWriter();
+                e.printStackTrace(new java.io.PrintWriter(sw));
+            
+                Alert alert = new Alert(Alert.AlertType.ERROR);
+                alert.setTitle("Erreur");
+                alert.setHeaderText("Impossible d'ouvrir Gestion des dépenses");
+                Throwable cause = e;
+while (cause.getCause() != null) {
+    cause = cause.getCause();
+}
 
+alert.setContentText(
+    e.getClass().getSimpleName() + "\n" +
+    e.getMessage() + "\n\nCAUSE:\n" +
+    cause.getClass().getSimpleName() + " : " +
+    cause.getMessage()
+);
+                alert.getDialogPane().setPrefWidth(700);
+                alert.showAndWait();
+            }
+        }
     private void showChantiers() {
 
         try {

@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
@@ -11,20 +10,19 @@
       stylesheets="@styles.css"
       style="-fx-padding: 24;">
 
-    <Label text="Gestion des DÃ©penses"
+    <Label text="Gestion des Dépenses"
            styleClass="page-title"/>
 
     <VBox spacing="16" styleClass="panel">
 
         <HBox spacing="10" alignment="CENTER">
-
             <TextField fx:id="idChantierField"
                        promptText="ID Chantier"
                        styleClass="form-input"
                        HBox.hgrow="ALWAYS"/>
 
             <TextField fx:id="idCategorieField"
-                       promptText="ID CatÃ©gorie"
+                       promptText="ID Catégorie"
                        styleClass="form-input"
                        HBox.hgrow="ALWAYS"/>
 
@@ -32,13 +30,11 @@
                        promptText="ID Utilisateur"
                        styleClass="form-input"
                        HBox.hgrow="ALWAYS"/>
-
         </HBox>
 
         <HBox spacing="10" alignment="CENTER">
-
             <TextField fx:id="libelleField"
-                       promptText="LibellÃ©"
+                       promptText="Libellé"
                        styleClass="form-input"
                        HBox.hgrow="ALWAYS"/>
 
@@ -50,64 +46,34 @@
             <DatePicker fx:id="datePicker"
                         styleClass="form-input"
                         HBox.hgrow="ALWAYS"/>
-
         </HBox>
 
         <HBox spacing="8" alignment="CENTER_LEFT">
-
-            <Button text="Ajouter"
-                    onAction="#ajouter"
+            <Button text="Ajouter" onAction="#ajouter"
                     styleClass="btn-primary"/>
-
-            <Button text="Modifier"
-                    onAction="#modifier"
+            <Button text="Modifier" onAction="#modifier"
                     styleClass="btn-secondary"/>
-
-            <Button text="Supprimer"
-                    onAction="#supprimer"
+            <Button text="Supprimer" onAction="#supprimer"
                     styleClass="btn-danger-ghost"/>
-
-            <Button text="Vider"
-                    onAction="#effacer"
+            <Button text="Vider" onAction="#effacer"
                     styleClass="btn-secondary"/>
-
-            <Button text="Actualiser"
-                    onAction="#actualiser"
+            <Button text="Actualiser" onAction="#actualiser"
                     styleClass="btn-primary"/>
-
             <Button text="Filtrer par chantier"
                     onAction="#filtrerParChantier"
                     styleClass="btn-secondary"/>
-
         </HBox>
-
     </VBox>
 
     <TableView fx:id="depenseTable"
                prefHeight="300"
                styleClass="data-table"
                VBox.vgrow="ALWAYS">
-
         <columns>
-
-            <TableColumn fx:id="idColumn"
-                         text="ID"
-                         prefWidth="80"/>
-
-            <TableColumn fx:id="libelleColumn"
-                         text="LibellÃ©"
-                         prefWidth="250"/>
-
-            <TableColumn fx:id="montantColumn"
-                         text="Montant"
-                         prefWidth="150"/>
-
-            <TableColumn fx:id="dateColumn"
-                         text="Date"
-                         prefWidth="160"/>
-
+            <TableColumn fx:id="idColumn" text="ID" prefWidth="80"/>
+            <TableColumn fx:id="libelleColumn" text="Libellé" prefWidth="250"/>
+            <TableColumn fx:id="montantColumn" text="Montant" prefWidth="150"/>
+            <TableColumn fx:id="dateColumn" text="Date" prefWidth="160"/>
         </columns>
-
     </TableView>
-
 </VBox>
