@@ -2,7 +2,10 @@
 package com.chantier.controller;
 
 import com.chantier.MainApp;
+import com.chantier.dao.DashboardDAO;
 import com.chantier.dao.UtilisateurDAO;
+import com.chantier.model.Chantier;
+import com.chantier.model.Ouvrier;
 import com.chantier.model.Utilisateur;
 import com.chantier.util.DatabaseConnection;
 import com.chantier.util.SessionManager;
@@ -19,21 +22,37 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.ProgressBar;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Spinner;
+import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.chart.PieChart;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+import javafx.util.StringConverter;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -44,11 +63,24 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 public class MainController {
 
     @FXML
     private Label userInfoLabel;
+
+    @FXML
+    private Label sidebarProfileName;
+
+    @FXML
+    private Label sidebarProfileRole;
+
+    @FXML
+    private Label userAvatarLabel;
+
+    @FXML
+    private Label sidebarAvatarLabel;
 
     @FXML
     private Label pageBreadcrumbLabel;
@@ -60,6 +92,8 @@ public class MainController {
     private StackPane contentArea;
 
     private final UtilisateurDAO utilisateurDAO = new UtilisateurDAO();
+
+    private final DashboardDAO dashboardDAO = new DashboardDAO();
 
     private final Map<Integer, String> roleNames = new HashMap<>();
 
@@ -90,6 +124,10 @@ public class MainController {
 
         if (sessionUtilisateur == null) {
             userInfoLabel.setText("Session non authentifiée");
+            sidebarProfileName.setText("Utilisateur");
+            sidebarProfileRole.setText("Session non authentifiée");
+            userAvatarLabel.setText("?");
+            sidebarAvatarLabel.setText("?");
         } else {
             try {
                 sessionRole = findRoleName(
@@ -110,6 +148,10 @@ public class MainController {
                                 + " · " + sessionRole
                 );
             }
+            sidebarProfileName.setText(sessionUtilisateur.getNom());
+            sidebarProfileRole.setText(sessionRole);
+            userAvatarLabel.setText(initialsFor(sessionUtilisateur.getNom()));
+            sidebarAvatarLabel.setText(initialsFor(sessionUtilisateur.getNom()));
         }
 
         showDashboard();
@@ -136,6 +178,23 @@ public class MainController {
             throw new IllegalStateException(
                     "Unable to return to the login view.", e
             );
+        }
+    }
+
+    @FXML
+    private void handleNewChantier() {
+        navigateTo("chantiers");
+    }
+
+    @FXML
+    private void handleNotifications() {
+        try {
+            long count = dashboardDAO.charger().criticalMaterials();
+            showInfo("Notifications", count == 0
+                    ? "Aucune alerte de stock critique."
+                    : count + " article(s) ont atteint leur seuil minimum de stock.");
+        } catch (SQLException | RuntimeException e) {
+            showInfo("Notifications", "Impossible de charger les alertes : " + e.getMessage());
         }
     }
 
@@ -266,222 +325,503 @@ public class MainController {
     }
 
     private void showDashboard() {
-
-        VBox page = new VBox(24);
-        page.getStyleClass().add("dashboard-page");
-
-        VBox greeting = new VBox(8);
-
-        Label title = new Label(
-                "Bonjour, " + (sessionUtilisateur == null
-                        ? "utilisateur"
-                        : sessionUtilisateur.getNom())
-        );
-
-        title.getStyleClass().add("page-title");
-
-        Label subtitle = new Label(
-                "Connecté en tant que " + sessionRole
-        );
-
-        subtitle.getStyleClass().add("page-subtitle");
-
-        greeting.getChildren().addAll(title, subtitle);
-
-        HBox summary = new HBox(16);
-        summary.getStyleClass().add("summary-row");
-
-        String activeUsers = "—";
-        String inactiveUsers = "—";
-        String totalUsers = "—";
+        DashboardDAO.DashboardSnapshot data = null;
         String loadError = null;
-
         try {
-
-            List<Utilisateur> allUsers =
-                    utilisateurDAO.listerTous();
-
-            long activeCount = allUsers.stream()
-                    .filter(Utilisateur::isActif)
-                    .count();
-
-            activeUsers = Long.toString(activeCount);
-
-            inactiveUsers = Long.toString(
-                    allUsers.size() - activeCount
-            );
-
-            totalUsers = Integer.toString(allUsers.size());
-
-        } catch (SQLException e) {
-
-            loadError =
-                    "Chargement du nombre d'utilisateurs actifs impossible : "
-                            + e.getMessage();
+            data = dashboardDAO.charger();
+        } catch (SQLException | RuntimeException e) {
+            loadError = "Les données du tableau de bord n'ont pas pu être chargées : " + e.getMessage();
         }
 
-        summary.getChildren().addAll(
-                summaryCard(
-                        "Comptes actifs",
-                        activeUsers,
-                        "Autorisés à se connecter",
-                        "summary-primary"
-                ),
-                summaryCard(
-                        "Comptes inactifs",
-                        inactiveUsers,
-                        "Accès désactivé",
-                        ""
-                ),
-                summaryCard(
-                        "Tous les comptes",
-                        totalUsers,
-                        "Comptes enregistrés",
-                        ""
-                )
-        );
+        VBox page = new VBox(20);
+        page.getStyleClass().add("dashboard-page");
+        page.setFillWidth(true);
 
-        VBox quickAccess = new VBox(8);
-
-        Label quickAccessTitle = new Label("Accès rapides");
-        quickAccessTitle.getStyleClass().add("section-title");
-
-        quickAccess.getChildren().add(quickAccessTitle);
-
-        HBox accessRowOne = new HBox(
-                8,
-                quickAccessRow(
-                        "Utilisateurs",
-                        "Administration des comptes",
-                        "users"
-                ),
-                quickAccessRow(
-                        "Chantiers",
-                        "Module en attente d'intégration",
-                        "chantiers"
-                )
-        );
-
-        HBox accessRowTwo = new HBox(
-                8,
-                quickAccessRow(
-                        "Personnel & Ouvriers",
-                        "Gestion de la main-d'œuvre",
-                        "ouvriers"
-                ),
-                quickAccessRow(
-                        "Matériel & Stocks",
-                        "Module en attente d'intégration",
-                        "materiaux"
-                )
-        );
-
-        HBox accessRowThree = new HBox(
-                8,
-                quickAccessRow(
-                        "Dépenses",
-                        "Module en attente d'intégration",
-                        "depenses"
-                )
-        );
-
-        quickAccess.getChildren().addAll(
-                accessRowOne,
-                accessRowTwo,
-                accessRowThree
-        );
-
-        page.getChildren().addAll(
-                greeting,
-                summary,
-                quickAccess
-        );
+        String name = sessionUtilisateur == null ? "Chef de chantier" : sessionUtilisateur.getNom();
+        Label title = new Label("Bonjour, " + name);
+        title.getStyleClass().add("page-title");
+        Label subtitle = new Label("Connecté en tant que " + sessionRole + "  •  " +
+                capitalizeFirst(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH))));
+        subtitle.getStyleClass().add("page-subtitle");
+        VBox greeting = new VBox(5, title, subtitle);
 
         if (loadError != null) {
-
             Label error = new Label(loadError);
-
-            error.getStyleClass().addAll(
-                    "inline-feedback",
-                    "feedback-danger"
-            );
-
-            page.getChildren().add(2, error);
+            error.getStyleClass().addAll("inline-feedback", "feedback-danger");
+            error.setWrapText(true);
+            page.getChildren().add(error);
         }
 
-        contentArea.getChildren().setAll(page);
-    }
-
-    private VBox summaryCard(
-            String title,
-            String value,
-            String note,
-            String extraStyle
-    ) {
-
-        VBox card = new VBox(8);
-        card.getStyleClass().add("summary-card");
-
-        if (!extraStyle.isEmpty()) {
-            card.getStyleClass().add(extraStyle);
-        }
-
-        Label heading = new Label(title);
-        heading.getStyleClass().add("summary-label");
-
-        Label metric = new Label(value);
-        metric.getStyleClass().add("summary-value");
-
-        Label description = new Label(note);
-        description.getStyleClass().add("summary-note");
-
-        card.getChildren().addAll(
-                heading,
-                metric,
-                description
+        HBox metrics = new HBox(14);
+        metrics.getStyleClass().add("dashboard-metrics");
+        metrics.getChildren().addAll(
+                metricCard("Chantiers actifs", data == null ? "—" : Long.toString(data.activeProjects()),
+                        "En cours d'exécution", "⌂", "metric-amber", null),
+                metricCard("Ouvriers affectés", data == null ? "—" : Integer.toString(data.assignedWorkers()),
+                        "Affectations actives aujourd'hui", "♙", "metric-blue",
+                        data == null ? null : presenceBadge(data)),
+                budgetMetric(data),
+                metricCard("Alertes matériel", data == null ? "—" : Long.toString(data.criticalMaterials()),
+                        "Articles au seuil minimum", "⚠", "metric-red",
+                        data == null ? null : (data.criticalMaterials() > 0 ? "Stock à vérifier" : "Stock normal"))
         );
 
+        HBox middle = new HBox(16);
+        middle.getStyleClass().add("dashboard-middle");
+        VBox projectPanel = buildProjectPanel(data);
+        VBox expensePanel = buildExpensePanel(data);
+        HBox.setHgrow(projectPanel, Priority.ALWAYS);
+        projectPanel.setMaxWidth(Double.MAX_VALUE);
+        expensePanel.setMinWidth(270);
+        expensePanel.setPrefWidth(320);
+        expensePanel.setMaxWidth(380);
+        middle.getChildren().addAll(projectPanel, expensePanel);
+
+        VBox actionsPanel = buildQuickActions(data);
+        page.getChildren().addAll(greeting, metrics, middle, actionsPanel);
+
+        ScrollPane scrollPane = new ScrollPane(page);
+        scrollPane.setFitToWidth(true);
+        scrollPane.getStyleClass().add("dashboard-scroll");
+        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        contentArea.getChildren().setAll(scrollPane);
+    }
+
+    private VBox metricCard(String heading, String value, String note, String icon,
+                            String colorStyle, String badgeText) {
+        VBox card = new VBox(12);
+        card.getStyleClass().add("metric-card");
+        HBox top = new HBox(10);
+        top.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        Label symbol = new Label(icon);
+        symbol.getStyleClass().addAll("metric-icon", colorStyle);
+        Label title = new Label(heading);
+        title.getStyleClass().add("metric-heading");
+        top.getChildren().addAll(symbol, title);
+        Label number = new Label(value);
+        number.getStyleClass().add("metric-value");
+        Label description = new Label(note);
+        description.getStyleClass().add("metric-note");
+        card.getChildren().addAll(top, number);
+        if (badgeText != null && !badgeText.isBlank()) {
+            Label badge = new Label(badgeText);
+            badge.getStyleClass().addAll("metric-badge", colorStyle.equals("metric-red") ? "badge-warning" : "badge-soft");
+            card.getChildren().add(badge);
+        }
+        card.getChildren().add(description);
         HBox.setHgrow(card, Priority.ALWAYS);
         card.setMaxWidth(Double.MAX_VALUE);
-
         return card;
     }
 
-    private HBox quickAccessRow(
-            String title,
-            String description,
-            String route
-    ) {
+    private VBox budgetMetric(DashboardDAO.DashboardSnapshot data) {
+        VBox card = new VBox(10);
+        card.getStyleClass().add("metric-card");
+        HBox top = new HBox(10);
+        top.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        Label symbol = new Label("▤");
+        symbol.getStyleClass().addAll("metric-icon", "metric-green");
+        Label heading = new Label("Budget consommé");
+        heading.getStyleClass().add("metric-heading");
+        top.getChildren().addAll(symbol, heading);
 
-        HBox row = new HBox(16);
-        row.getStyleClass().add("quick-access-row");
+        BigDecimal spent = data == null || data.spent() == null ? BigDecimal.ZERO : data.spent();
+        BigDecimal budget = data == null || data.budget() == null ? BigDecimal.ZERO : data.budget();
+        double ratio = budget.signum() > 0 ? spent.doubleValue() / budget.doubleValue() : 0;
+        double clamped = Math.max(0, Math.min(1, ratio));
+        Label number = new Label(data == null ? "—" : formatMoney(spent));
+        number.getStyleClass().add("metric-value");
+        HBox progressLine = new HBox(8);
+        progressLine.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        ProgressBar progress = new ProgressBar(clamped);
+        progress.getStyleClass().add("budget-progress");
+        progress.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(progress, Priority.ALWAYS);
+        Label percent = new Label(data == null || budget.signum() <= 0 ? "—" : String.format(Locale.FRANCE, "%.0f%%", ratio * 100));
+        percent.getStyleClass().add("metric-percent");
+        progressLine.getChildren().addAll(progress, percent);
+        Label note = new Label(data == null ? "Données indisponibles" : "Sur " + formatMoney(budget) + " alloués");
+        note.getStyleClass().add("metric-note");
+        card.getChildren().addAll(top, number, progressLine, note);
+        HBox.setHgrow(card, Priority.ALWAYS);
+        card.setMaxWidth(Double.MAX_VALUE);
+        return card;
+    }
 
-        HBox.setHgrow(row, Priority.ALWAYS);
-        row.setMaxWidth(Double.MAX_VALUE);
+    private VBox buildProjectPanel(DashboardDAO.DashboardSnapshot data) {
+        VBox panel = new VBox(14);
+        panel.getStyleClass().addAll("panel", "dashboard-panel", "projects-panel");
+        HBox header = new HBox(12);
+        header.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        Label title = new Label("Suivi des chantiers en cours");
+        title.getStyleClass().add("section-title");
+        HBox.setHgrow(title, Priority.ALWAYS);
+        TextField search = new TextField();
+        search.setPromptText("Rechercher");
+        search.getStyleClass().add("dashboard-search");
+        search.setPrefWidth(170);
+        ComboBox<String> filter = new ComboBox<>();
+        filter.getItems().addAll("Tous", "En cours", "Planifié", "Suspendu", "Terminé");
+        filter.setValue("En cours");
+        filter.getStyleClass().add("dashboard-filter");
+        header.getChildren().addAll(title, search, filter);
 
-        VBox copy = new VBox(4);
+        GridPane rows = new GridPane();
+        rows.getStyleClass().add("project-grid");
+        double[] widths = {23, 20, 13, 14, 18, 12};
+        for (int i = 0; i < widths.length; i++) {
+            javafx.scene.layout.ColumnConstraints column = new javafx.scene.layout.ColumnConstraints();
+            column.setPercentWidth(widths[i]);
+            column.setHgrow(Priority.ALWAYS);
+            rows.getColumnConstraints().add(column);
+        }
+        String[] headings = {"CHANTIER", "AVANCEMENT", "ÉTAT", "OUVRIERS", "FIN ESTIMÉE", ""};
+        for (int i = 0; i < headings.length; i++) {
+            Label label = new Label(headings[i]);
+            label.getStyleClass().add("project-column-heading");
+            rows.add(label, i, 0);
+        }
 
-        Label name = new Label(title);
-        name.getStyleClass().add("quick-access-title");
+        List<DashboardDAO.ProjectSummary> projects = data == null ? List.of() : data.projects();
+        Runnable refreshRows = () -> renderProjectRows(rows, projects, search.getText(), filter.getValue());
+        search.textProperty().addListener((observable, oldValue, newValue) -> refreshRows.run());
+        filter.valueProperty().addListener((observable, oldValue, newValue) -> refreshRows.run());
+        refreshRows.run();
+        panel.getChildren().addAll(header, rows);
+        return panel;
+    }
 
-        Label note = new Label(description);
-        note.getStyleClass().add("quick-access-note");
+    private void renderProjectRows(GridPane rows, List<DashboardDAO.ProjectSummary> projects,
+                                   String query, String statusFilterValue) {
+        rows.getChildren().removeIf(node -> GridPane.getRowIndex(node) != null && GridPane.getRowIndex(node) > 0);
+        String normalizedQuery = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        Predicate<DashboardDAO.ProjectSummary> matches = project -> {
+            Chantier chantier = project.chantier();
+            boolean textMatch = chantier.getNom().toLowerCase(Locale.ROOT).contains(normalizedQuery)
+                    || (chantier.getClient() != null && chantier.getClient().toLowerCase(Locale.ROOT).contains(normalizedQuery));
+            boolean statusMatch = statusFilterValue == null || "Tous".equals(statusFilterValue)
+                    || chantier.getEtat().equalsIgnoreCase(statusFilterValue);
+            return textMatch && statusMatch;
+        };
+        List<DashboardDAO.ProjectSummary> visible = projects.stream().filter(matches).toList();
+        if (visible.isEmpty()) {
+            Label empty = new Label(projects.isEmpty() ? "Aucun chantier enregistré." : "Aucun chantier ne correspond à la recherche.");
+            empty.getStyleClass().add("empty-dashboard-note");
+            rows.add(empty, 0, 1, 6, 1);
+            return;
+        }
+        for (int rowIndex = 0; rowIndex < visible.size(); rowIndex++) {
+            DashboardDAO.ProjectSummary item = visible.get(rowIndex);
+            Chantier chantier = item.chantier();
+            Label name = new Label(chantier.getNom());
+            name.getStyleClass().add("project-name");
+            name.setWrapText(true);
+            VBox nameCell = new VBox(3, name);
+            if (chantier.getClient() != null && !chantier.getClient().isBlank()) {
+                Label client = new Label(chantier.getClient());
+                client.getStyleClass().add("project-client");
+                nameCell.getChildren().add(client);
+            }
 
-        copy.getChildren().addAll(name, note);
+            VBox progressCell = new VBox(5);
+            HBox progressLabels = new HBox();
+            Label progressTitle = new Label("Avancement");
+            progressTitle.getStyleClass().add("project-client");
+            Label progressValue = new Label(chantier.getAvancement() + "%");
+            progressValue.getStyleClass().add("project-progress-value");
+            HBox.setHgrow(progressTitle, Priority.ALWAYS);
+            progressLabels.getChildren().addAll(progressTitle, progressValue);
+            ProgressBar progressBar = new ProgressBar(chantier.getAvancement() / 100.0);
+            progressBar.getStyleClass().add("project-progress");
+            progressBar.setMaxWidth(Double.MAX_VALUE);
+            progressCell.getChildren().addAll(progressLabels, progressBar);
 
-        HBox.setHgrow(copy, Priority.ALWAYS);
+            Label status = new Label(chantier.getEtat() == null ? "Inconnu" : chantier.getEtat());
+            status.getStyleClass().addAll("status-pill", statusStyle(chantier.getEtat()));
+            Label workers = new Label(item.ouvriers() + " ouvriers");
+            workers.getStyleClass().add("project-cell-text");
+            Label finish = new Label(formatDate(chantier.getDateFinPrevue()));
+            finish.getStyleClass().add("project-cell-text");
+            finish.setWrapText(true);
+            Button details = new Button("Détails");
+            details.getStyleClass().addAll("btn-secondary", "project-details-button");
+            details.setOnAction(event -> navigateTo("chantiers"));
 
-        Button openButton = new Button("Ouvrir");
-        openButton.getStyleClass().add("btn-secondary");
-        openButton.getStyleClass().add("quick-access-open");
+            int row = rowIndex + 1;
+            List<javafx.scene.Node> cells = List.of(nameCell, progressCell, status, workers, finish, details);
+            for (int column = 0; column < 6; column++) {
+                javafx.scene.Node cell = cells.get(column);
+                cell.getStyleClass().add("project-grid-cell");
+                if (cell instanceof Region region) region.setMaxWidth(Double.MAX_VALUE);
+                rows.add(cell, column, row);
+            }
+        }
+    }
 
-        openButton.setOnAction(
-                event -> navigateTo(route)
+    private VBox buildExpensePanel(DashboardDAO.DashboardSnapshot data) {
+        VBox panel = new VBox(12);
+        panel.getStyleClass().addAll("panel", "dashboard-panel", "expense-panel");
+        Label title = new Label("Répartition des dépenses");
+        title.getStyleClass().add("section-title");
+        Label caption = new Label("Montants enregistrés par catégorie");
+        caption.getStyleClass().add("metric-note");
+
+        List<DashboardDAO.ExpenseCategory> expenses = data == null ? List.of() : data.expenses();
+        PieChart chart = new PieChart();
+        chart.setLegendVisible(false);
+        chart.setLabelsVisible(false);
+        chart.setAnimated(false);
+        chart.setClockwise(true);
+        chart.setStartAngle(90);
+        chart.setPrefSize(190, 190);
+        chart.setMinSize(165, 165);
+        String[] colors = {"#F97316", "#3B82F6", "#06B6D4", "#10B981", "#8B5CF6", "#F59E0B"};
+        for (DashboardDAO.ExpenseCategory category : expenses) {
+            PieChart.Data slice = new PieChart.Data(category.label(), category.amount().doubleValue());
+            int colorIndex = chart.getData().size() % colors.length;
+            slice.nodeProperty().addListener((observable, oldNode, node) -> {
+                if (node != null) node.setStyle("-fx-pie-color: " + colors[colorIndex] + ";");
+            });
+            chart.getData().add(slice);
+        }
+        StackPane chartStack = new StackPane(chart);
+        chartStack.getStyleClass().add("expense-chart-wrap");
+        Circle hole = new Circle(44, Color.WHITE);
+        hole.getStyleClass().add("expense-chart-hole");
+        BigDecimal totalExpenses = data == null || data.spent() == null ? BigDecimal.ZERO : data.spent();
+        Label chartTotal = new Label(abbreviatedMoney(totalExpenses));
+        chartTotal.getStyleClass().add("expense-chart-total");
+        StackPane chartCenter = new StackPane(hole, chartTotal);
+        chartCenter.setAlignment(javafx.geometry.Pos.CENTER);
+        StackPane.setAlignment(chartCenter, javafx.geometry.Pos.CENTER);
+        chartStack.getChildren().add(chartCenter);
+
+        VBox legend = new VBox(9);
+        legend.getStyleClass().add("expense-legend");
+        if (expenses.isEmpty()) {
+            Label empty = new Label("Aucune dépense enregistrée.");
+            empty.getStyleClass().add("empty-dashboard-note");
+            legend.getChildren().add(empty);
+        } else {
+            for (int i = 0; i < expenses.size(); i++) {
+                DashboardDAO.ExpenseCategory category = expenses.get(i);
+                HBox line = new HBox(8);
+                line.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                Label swatch = new Label();
+                swatch.getStyleClass().add("expense-legend-swatch");
+                swatch.setStyle("-fx-background-color: " + colors[i % colors.length] + ";");
+                Label categoryName = new Label(category.label());
+                categoryName.getStyleClass().add("expense-legend-label");
+                Label amount = new Label(percentOf(category.amount(), totalExpenses) + "%");
+                amount.getStyleClass().add("expense-legend-percent");
+                HBox.setHgrow(categoryName, Priority.ALWAYS);
+                line.getChildren().addAll(swatch, categoryName, amount);
+                legend.getChildren().add(line);
+            }
+        }
+        panel.getChildren().addAll(title, caption, chartStack, legend);
+        return panel;
+    }
+
+    private VBox buildQuickActions(DashboardDAO.DashboardSnapshot data) {
+        VBox panel = new VBox(12);
+        Label title = new Label("Accès rapides & actions");
+        title.getStyleClass().add("section-title");
+        HBox cards = new HBox(12);
+        cards.getStyleClass().add("quick-actions-row");
+        cards.getChildren().addAll(
+                quickAction("♙", "Pointer les ouvriers", "Saisir la présence du jour", "action-amber",
+                        () -> openAttendanceDialog(data)),
+                quickAction("＋", "Ajouter une dépense", "Enregistrer un achat", "action-blue",
+                        () -> navigateTo("depenses")),
+                quickAction("▣", "Inventaire stock", "Consulter les ressources", "action-green",
+                        () -> navigateTo("materiaux")),
+                quickAction("⇩", "Rapport PDF", "Exporter les indicateurs", "action-purple",
+                        this::showPdfUnavailable)
         );
+        panel.getChildren().addAll(title, cards);
+        return panel;
+    }
 
-        row.getChildren().addAll(copy, openButton);
+    private HBox quickAction(String icon, String title, String note, String style, Runnable action) {
+        HBox card = new HBox(11);
+        card.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        card.getStyleClass().add("quick-action-card");
+        Label symbol = new Label(icon);
+        symbol.getStyleClass().addAll("quick-action-icon", style);
+        VBox copy = new VBox(4);
+        Label heading = new Label(title);
+        heading.getStyleClass().add("quick-action-title");
+        Label description = new Label(note);
+        description.getStyleClass().add("quick-action-note");
+        copy.getChildren().addAll(heading, description);
+        HBox.setHgrow(copy, Priority.ALWAYS);
+        card.getChildren().addAll(symbol, copy);
+        card.setOnMouseClicked(event -> action.run());
+        HBox.setHgrow(card, Priority.ALWAYS);
+        card.setMaxWidth(Double.MAX_VALUE);
+        return card;
+    }
 
-        return row;
+    private void openAttendanceDialog(DashboardDAO.DashboardSnapshot data) {
+        if (sessionUtilisateur == null) {
+            showInfo("Pointage", "Une session utilisateur est nécessaire pour enregistrer un pointage.");
+            return;
+        }
+        List<DashboardDAO.ProjectSummary> activeProjects = data == null ? List.of() : data.projects().stream()
+                .filter(project -> project.chantier().getEtat() != null
+                        && project.chantier().getEtat().equalsIgnoreCase("En cours"))
+                .toList();
+        if (activeProjects.isEmpty()) {
+            showInfo("Pointage", "Aucun chantier en cours n'est disponible pour le pointage.");
+            return;
+        }
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Pointage des ouvriers");
+        dialog.setHeaderText("Enregistrer la présence du jour");
+        ButtonType saveType = new ButtonType("Enregistrer", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(saveType, ButtonType.CANCEL);
+
+        ComboBox<DashboardDAO.ProjectSummary> projectBox = new ComboBox<>(FXCollections.observableArrayList(activeProjects));
+        projectBox.setConverter(new StringConverter<>() {
+            @Override public String toString(DashboardDAO.ProjectSummary item) {
+                return item == null ? "" : item.chantier().getNom();
+            }
+            @Override public DashboardDAO.ProjectSummary fromString(String value) { return null; }
+        });
+        projectBox.setMaxWidth(Double.MAX_VALUE);
+        ComboBox<Ouvrier> workerBox = new ComboBox<>();
+        workerBox.setConverter(new StringConverter<>() {
+            @Override public String toString(Ouvrier worker) {
+                return worker == null ? "" : worker.getNom() + " " + worker.getPrenom();
+            }
+            @Override public Ouvrier fromString(String value) { return null; }
+        });
+        workerBox.setMaxWidth(Double.MAX_VALUE);
+        ComboBox<String> statusBox = new ComboBox<>(FXCollections.observableArrayList("Present", "Absent", "Retard"));
+        statusBox.setValue("Present");
+        Spinner<Double> hours = new Spinner<>();
+        hours.setValueFactory(new SpinnerValueFactory.DoubleSpinnerValueFactory(0, 24, 8, 0.5));
+        hours.setEditable(true);
+        hours.setMaxWidth(Double.MAX_VALUE);
+
+        Runnable refreshWorkers = () -> {
+            DashboardDAO.ProjectSummary selected = projectBox.getValue();
+            if (selected == null) return;
+            try {
+                workerBox.setItems(FXCollections.observableArrayList(
+                        dashboardDAO.listerOuvriersAffectes(selected.chantier().getIdChantier())));
+                if (!workerBox.getItems().isEmpty()) workerBox.getSelectionModel().selectFirst();
+            } catch (SQLException e) {
+                workerBox.getItems().clear();
+                showInfo("Pointage", "Impossible de charger les ouvriers affectés : " + e.getMessage());
+            }
+        };
+        projectBox.setOnAction(event -> refreshWorkers.run());
+        projectBox.getSelectionModel().selectFirst();
+        refreshWorkers.run();
+
+        GridPane form = new GridPane();
+        form.setHgap(12);
+        form.setVgap(12);
+        form.add(new Label("Chantier"), 0, 0);
+        form.add(projectBox, 1, 0);
+        form.add(new Label("Ouvrier"), 0, 1);
+        form.add(workerBox, 1, 1);
+        form.add(new Label("Statut"), 0, 2);
+        form.add(statusBox, 1, 2);
+        form.add(new Label("Heures"), 0, 3);
+        form.add(hours, 1, 3);
+        GridPane.setHgrow(projectBox, Priority.ALWAYS);
+        GridPane.setHgrow(workerBox, Priority.ALWAYS);
+        GridPane.setHgrow(statusBox, Priority.ALWAYS);
+        GridPane.setHgrow(hours, Priority.ALWAYS);
+        dialog.getDialogPane().setContent(form);
+        dialog.getDialogPane().setPrefWidth(430);
+
+        Optional<ButtonType> result = dialog.showAndWait();
+        if (result.isPresent() && result.get() == saveType) {
+            DashboardDAO.ProjectSummary project = projectBox.getValue();
+            Ouvrier worker = workerBox.getValue();
+            if (project == null || worker == null) {
+                showInfo("Pointage", "Choisissez un chantier et un ouvrier affecté.");
+                return;
+            }
+            try {
+                dashboardDAO.enregistrerPointage(worker.getIdOuvrier(), project.chantier().getIdChantier(),
+                        sessionUtilisateur.getIdUser(), statusBox.getValue(), BigDecimal.valueOf(hours.getValue()));
+                showInfo("Pointage enregistré", worker.getNom() + " " + worker.getPrenom()
+                        + " : " + statusBox.getValue().toLowerCase(Locale.FRENCH) + ".");
+                showDashboard();
+            } catch (SQLException e) {
+                showInfo("Erreur de pointage", e.getMessage());
+            }
+        }
+    }
+
+    private void showPdfUnavailable() {
+        showInfo("Rapport PDF", "L'export PDF n'est pas encore intégré. Les indicateurs du tableau de bord utilisent les données actuelles de la base.");
+    }
+
+    private void showInfo(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
+    }
+
+    private String presenceBadge(DashboardDAO.DashboardSnapshot data) {
+        if (data.assignedWorkers() <= 0) return "Aucun ouvrier affecté";
+        int percentage = (int) Math.round(data.presentWorkers() * 100.0 / data.assignedWorkers());
+        return percentage + "% présents";
+    }
+
+    private String statusStyle(String status) {
+        if (status == null) return "status-inactive";
+        return switch (status.toLowerCase(Locale.ROOT)) {
+            case "en cours" -> "status-active";
+            case "terminé", "termine" -> "status-complete";
+            case "planifié", "planifie" -> "status-planned";
+            case "suspendu" -> "status-warning";
+            default -> "status-inactive";
+        };
+    }
+
+    private int percentOf(BigDecimal amount, BigDecimal total) {
+        return total == null || total.signum() <= 0 ? 0 : (int) Math.round(amount.doubleValue() * 100 / total.doubleValue());
+    }
+
+    private String formatMoney(BigDecimal amount) {
+        NumberFormat format = NumberFormat.getNumberInstance(Locale.FRENCH);
+        format.setMaximumFractionDigits(0);
+        format.setMinimumFractionDigits(0);
+        return format.format(amount == null ? BigDecimal.ZERO : amount) + " DH";
+    }
+
+    private String abbreviatedMoney(BigDecimal amount) {
+        double value = amount == null ? 0 : amount.doubleValue();
+        if (value >= 1_000_000) return String.format(Locale.FRANCE, "%.1f M", value / 1_000_000);
+        if (value >= 1_000) return String.format(Locale.FRANCE, "%.0f k", value / 1_000);
+        return String.format(Locale.FRANCE, "%.0f", value);
+    }
+
+    private String formatDate(LocalDate date) {
+        return date == null ? "À définir" : date.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.FRENCH));
+    }
+
+    private String initialsFor(String fullName) {
+        if (fullName == null || fullName.isBlank()) return "?";
+        String[] parts = fullName.trim().split("\\s+");
+        StringBuilder initials = new StringBuilder();
+        for (int i = 0; i < Math.min(2, parts.length); i++) initials.append(parts[i].charAt(0));
+        return initials.toString().toUpperCase(Locale.ROOT);
+    }
+
+    private String capitalizeFirst(String text) {
+        if (text == null || text.isEmpty()) return text;
+        return text.substring(0, 1).toUpperCase(Locale.FRENCH) + text.substring(1);
     }
 
     private void showPlaceholder(String module) {
