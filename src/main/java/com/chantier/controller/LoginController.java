@@ -9,8 +9,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.HBox;
-import javafx.scene.shape.SVGPath;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -18,7 +16,7 @@ import java.sql.SQLException;
 /** Handles the login form and authenticated view transition. */
 public class LoginController {
     @FXML
-    private TextField loginField;
+    private TextField usernameField;
 
     @FXML
     private PasswordField passwordField;
@@ -27,13 +25,7 @@ public class LoginController {
     private TextField visiblePasswordField;
 
     @FXML
-    private Button passwordToggleButton;
-
-    @FXML
-    private SVGPath passwordEyeSlash;
-
-    @FXML
-    private HBox passwordInput;
+    private Button togglePasswordBtn;
 
     @FXML
     private Label errorLabel;
@@ -44,19 +36,21 @@ public class LoginController {
     @FXML
     private void initialize() {
         visiblePasswordField.textProperty().bindBidirectional(passwordField.textProperty());
-        passwordField.focusedProperty().addListener((observable, oldValue, focused) -> updatePasswordFocus());
-        visiblePasswordField.focusedProperty().addListener((observable, oldValue, focused) -> updatePasswordFocus());
     }
 
     @FXML
-    private void togglePasswordVisibility() {
+    private void handleUsernameAction() {
+        (passwordVisible ? visiblePasswordField : passwordField).requestFocus();
+    }
+
+    @FXML
+    private void handleTogglePassword() {
         passwordVisible = !passwordVisible;
         passwordField.setVisible(!passwordVisible);
         passwordField.setManaged(!passwordVisible);
         visiblePasswordField.setVisible(passwordVisible);
         visiblePasswordField.setManaged(passwordVisible);
-        passwordEyeSlash.setVisible(passwordVisible);
-        passwordToggleButton.setAccessibleText(
+        togglePasswordBtn.setAccessibleText(
                 passwordVisible ? "Masquer le mot de passe" : "Afficher le mot de passe");
 
         if (passwordVisible) {
@@ -71,7 +65,7 @@ public class LoginController {
     @FXML
     private void handleLogin() {
         hideError();
-        String login = loginField.getText().trim();
+        String login = usernameField.getText().trim();
         String password = passwordField.getText();
         if (login.isEmpty() || password.isEmpty()) {
             showError("Veuillez saisir votre identifiant et votre mot de passe.");
@@ -94,14 +88,6 @@ public class LoginController {
         } catch (IOException e) {
             SessionManager.clear();
             showError("Impossible d'ouvrir l'application : " + e.getMessage());
-        }
-    }
-
-    private void updatePasswordFocus() {
-        boolean focused = passwordField.isFocused() || visiblePasswordField.isFocused();
-        passwordInput.getStyleClass().remove("focused");
-        if (focused) {
-            passwordInput.getStyleClass().add("focused");
         }
     }
 

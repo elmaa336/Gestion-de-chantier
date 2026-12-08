@@ -143,6 +143,7 @@ gestion-de-chantier/
    cd gestion-de-chantier
    ```
 2. **Créer la base de données** : ouvrir phpMyAdmin, puis importer le script `sql/database.sql`. La base `Gestion_de_chantier` est créée avec ses 18 tables.
+   Pour une base existante qui affiche `Unknown column c.client`, exécuter [Sql/migration_chantier_client.sql](./Sql/migration_chantier_client.sql) avant de lancer l'application.
 3. **Configurer la connexion** dans `DatabaseConnection.java` :
    ```java
    // URL JDBC, utilisateur et mot de passe MySQL
