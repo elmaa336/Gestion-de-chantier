@@ -28,15 +28,13 @@
 
     <!-- Main login form -->
     <VBox alignment="CENTER"
-          maxWidth="360.0"
+          maxWidth="400.0"
+          maxHeight="-Infinity"
           spacing="18.0"
           styleClass="form-container">
 
         <padding>
-            <Insets top="24.0"
-                    right="24.0"
-                    bottom="24.0"
-                    left="24.0"/>
+            <Insets top="36.0" right="40.0" bottom="32.0" left="40.0"/>
         </padding>
 
         <!-- Application logo -->

@@ -993,8 +993,16 @@
 
 /* Login form container */
 .root-canvas .form-container {
-    -fx-background-color: transparent;
-    -fx-border-color: transparent;
+    -fx-background-color: linear-gradient(to bottom,
+            rgba(255, 255, 255, 0.09),
+            rgba(255, 255, 255, 0.03));
+    -fx-background-radius: 20px;
+    -fx-border-color: linear-gradient(to bottom,
+            rgba(255, 255, 255, 0.22),
+            rgba(255, 255, 255, 0.06));
+    -fx-border-radius: 20px;
+    -fx-border-width: 1px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 40, 0.1, 0, 18);
 }
 
 /* Logo badge */
@@ -1141,46 +1149,25 @@
 
 /* Primary login button */
 .root-canvas .primary-button {
-    -fx-background-color: #F4F4F5;
-
-    -fx-background-radius: 8px;
-
+    -fx-background-color: #8ABFA7;
+    -fx-background-radius: 10px;
     -fx-border-color: transparent;
-    -fx-border-radius: 8px;
-
-    -fx-text-fill: #18181B;
+    -fx-border-radius: 10px;
+    -fx-text-fill: #111214;
     -fx-font-size: 12px;
-    -fx-font-weight: 600;
-
+    -fx-font-weight: 700;
     -fx-padding: 0 20px;
     -fx-cursor: hand;
-
-    -fx-effect: dropshadow(
-            gaussian,
-            rgba(0, 0, 0, 0.18),
-            10,
-            0.12,
-            0,
-            3
-    );
+    -fx-effect: dropshadow(gaussian, rgba(138, 191, 167, 0.30), 16, 0.1, 0, 4);
 }
 
 .root-canvas .primary-button:hover {
-    -fx-background-color: #FFFFFF;
-
-    -fx-effect: dropshadow(
-            gaussian,
-            rgba(0, 0, 0, 0.24),
-            13,
-            0.15,
-            0,
-            4
-    );
+    -fx-background-color: #A3D1BB;
+    -fx-effect: dropshadow(gaussian, rgba(138, 191, 167, 0.45), 20, 0.15, 0, 5);
 }
 
 .root-canvas .primary-button:pressed {
-    -fx-background-color: #D4D4D8;
-
+    -fx-background-color: #6FA58C;
     -fx-effect: none;
 }
 
@@ -1820,6 +1807,10 @@
     -fx-border-radius: 8px;
     -fx-border-width: 0;
     -fx-alignment: center-left;
+    -fx-pref-height: 42px;
+    -fx-min-height: 42px;
+    -fx-max-height: 42px;
+    -fx-min-width: 0;
     -fx-max-width: Infinity;
     -fx-padding: 0 11px;
     -fx-text-fill: #92949A;

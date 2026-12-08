@@ -7,6 +7,7 @@ import javafx.scene.Scene;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import java.net.URL;
 
 public class MainApp extends Application {
     private static Stage primaryStage;
@@ -17,8 +18,10 @@ public class MainApp extends Application {
         primaryStage.setTitle("Gestion de Chantier");
         primaryStage.setMinWidth(1024);
         primaryStage.setMinHeight(680);
+        primaryStage.setResizable(true);
         showLoginView();
         primaryStage.show();
+        primaryStage.setFullScreen(false);
     }
 
     public static void showLoginView() throws IOException {
@@ -33,8 +36,17 @@ public class MainApp extends Application {
         if (primaryStage == null) {
             throw new IllegalStateException("The application stage has not been initialized.");
         }
-        Parent root = FXMLLoader.load(MainApp.class.getResource(resource));
-        primaryStage.setScene(new Scene(root, 1200, 780));
+        URL resourceUrl = MainApp.class.getResource(resource);
+        if (resourceUrl == null) {
+            throw new IOException("FXML resource not found: " + resource);
+        }
+        Parent root = FXMLLoader.load(resourceUrl);
+        Scene scene = primaryStage.getScene();
+        if (scene == null) {
+            primaryStage.setScene(new Scene(root, 1200, 780));
+        } else {
+            scene.setRoot(root);
+        }
     }
 
     public static void main(String[] args) {
