@@ -13,8 +13,6 @@ import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
 
 public class ChantierDAO {
 
@@ -144,37 +142,42 @@ public class ChantierDAO {
         return null;
     }
 
+    /**
+     * Liste tous les chantiers avec leur avancement à deux niveaux.
+     *
+     * <p>Optimisation (itération 3, évolution 4) : une seule requête et une
+     * seule connexion, là où l'implémentation précédente en utilisait deux.
+     * L'avancement est calculé par la sous-requête d'agrégation (moyenne des
+     * tâches par phase, puis moyenne équitable des phases), rejointe via
+     * LEFT JOIN pour conserver les chantiers sans phase (avancement 0 %).</p>
+     */
     public List<Chantier> listerTous() throws SQLException {
-        String sql = "SELECT * FROM chantier ORDER BY id_chantier DESC";
-        List<Chantier> chantiers = new ArrayList<>();
-        Map<Integer, Integer> avancements = new HashMap<>();
-        String avancementSql = """
-            SELECT phases_progression.id_chantier,
-                   ROUND(AVG(phases_progression.avancement_phase)) AS avancement
-            FROM (
-                SELECT p.id_chantier, p.id_phase,
-                       COALESCE(AVG(t.avancement), 0) AS avancement_phase
-                FROM phase p
-                LEFT JOIN tache t ON t.id_phase = p.id_phase
-                GROUP BY p.id_chantier, p.id_phase
-            ) phases_progression
-            GROUP BY phases_progression.id_chantier
+        String sql = """
+            SELECT c.*, COALESCE(ROUND(av_ph.avancement_moyen), 0) AS avancement
+            FROM chantier c
+            LEFT JOIN (
+                SELECT ph.id_chantier, AVG(ph.avancement_phase) AS avancement_moyen
+                FROM (
+                    SELECT p.id_chantier, p.id_phase,
+                           COALESCE(AVG(t.avancement), 0) AS avancement_phase
+                    FROM phase p
+                    LEFT JOIN tache t ON t.id_phase = p.id_phase
+                    GROUP BY p.id_chantier, p.id_phase
+                ) ph
+                GROUP BY ph.id_chantier
+            ) av_ph ON av_ph.id_chantier = c.id_chantier
+            ORDER BY c.id_chantier DESC
             """;
 
+        List<Chantier> chantiers = new ArrayList<>();
         try (Connection connection = DatabaseConnection.getInstance().getConnection();
              PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet rs = statement.executeQuery()) {
-            while (rs.next()) chantiers.add(mapResultSet(rs));
-        }
-
-        try (Connection connection = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement statement = connection.prepareStatement(avancementSql);
-             ResultSet rs = statement.executeQuery()) {
-            while (rs.next()) avancements.put(rs.getInt("id_chantier"), rs.getInt("avancement"));
-        }
-
-        for (Chantier chantier : chantiers) {
-            chantier.setAvancement(avancements.getOrDefault(chantier.getIdChantier(), 0));
+            while (rs.next()) {
+                Chantier chantier = mapResultSet(rs);
+                chantier.setAvancement(rs.getInt("avancement"));
+                chantiers.add(chantier);
+            }
         }
         return chantiers;
     }

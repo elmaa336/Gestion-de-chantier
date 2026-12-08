@@ -9,10 +9,17 @@ import com.chantier.model.Ouvrier;
 import com.chantier.model.Phase;
 import com.chantier.model.Tache;
 import com.chantier.model.TacheHistorique;
+import com.chantier.model.filtre.CriteresFiltrageTache;
+import com.chantier.service.FiltresMetier;
 import com.chantier.util.SessionManager;
+import com.chantier.util.BusEvenementsDonnees;
+import com.chantier.view.dialogs.DialogueConfirmationSuppression;
+import com.chantier.view.dialogs.DialogueFicheTache;
+import com.chantier.view.menus.MenusContextuels;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
 import javafx.geometry.Insets;
 import javafx.geometry.Side;
 import javafx.scene.Scene;
@@ -27,7 +34,9 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Spinner;
+import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputDialog;
@@ -58,8 +67,19 @@ public final class PhaseTacheController {
 
     private final ObservableList<Phase> phases = FXCollections.observableArrayList();
     private final ObservableList<Tache> taches = FXCollections.observableArrayList();
+    // Itération 3 (évolution 2) : liste filtrée affichage des tâches, filtre temps réel.
+    private final FilteredList<Tache> tachesFiltrees = new FilteredList<>(taches, tache -> true);
     private final ObservableList<Ouvrier> ouvriers = FXCollections.observableArrayList();
     private final ObservableList<TacheHistorique> historique = FXCollections.observableArrayList();
+
+    // Itération 3 (évolution 2) : contrôles de filtrage des tâches.
+    private final TextField filtreTitreField = new TextField();
+    private final javafx.scene.control.ComboBox<String> filtreStatutBox = new javafx.scene.control.ComboBox<>();
+    private final DatePicker filtreDebutPicker = new DatePicker();
+    private final DatePicker filtreFinPicker = new DatePicker();
+    private final Spinner<Integer> filtreAvancementMinSpinner = new Spinner<>(0, 100, 0, 5);
+    private final Spinner<Integer> filtreAvancementMaxSpinner = new Spinner<>(0, 100, 100, 5);
+    private final Label filtreCompteurLabel = new Label();
 
     private final TableView<Phase> phaseTable = new TableView<>();
     private final TableView<Tache> tacheTable = new TableView<>();
@@ -183,6 +203,7 @@ public final class PhaseTacheController {
         VBox detail = new VBox(
                 10,
                 new Label("TÂCHES DE LA PHASE"),
+                construireBarreFiltresTaches(),
                 tacheTable,
                 new Label("Détail de la tâche"),
                 formulaire,
@@ -199,6 +220,69 @@ public final class PhaseTacheController {
         return root;
     }
 
+    /**
+     * Itération 3 (évolution 2) : construit la barre de filtrage multicritères
+     * des tâches (texte, statut, plage de dates, seuil d'avancement, compteur,
+     * réinitialisation). Chaque contrôle déclenche un filtre temps réel.
+     */
+    private HBox construireBarreFiltresTaches() {
+        filtreTitreField.setPromptText("Filtrer par titre ou responsable...");
+        filtreTitreField.setPrefColumnCount(14);
+        filtreTitreField.textProperty().addListener((obs, o, n) -> appliquerFiltreTaches());
+
+        filtreStatutBox.getItems().setAll(
+                "Tous", "A faire", "En cours", "Terminée", "En retard");
+        filtreStatutBox.setValue("Tous");
+        filtreStatutBox.valueProperty().addListener((obs, o, n) -> appliquerFiltreTaches());
+
+        filtreDebutPicker.setPromptText("Du");
+        filtreFinPicker.setPromptText("Au");
+        filtreDebutPicker.valueProperty().addListener((obs, o, n) -> appliquerFiltreTaches());
+        filtreFinPicker.valueProperty().addListener((obs, o, n) -> appliquerFiltreTaches());
+
+        filtreAvancementMinSpinner.setEditable(true);
+        filtreAvancementMaxSpinner.setEditable(true);
+        filtreAvancementMinSpinner.valueProperty().addListener((obs, o, n) -> appliquerFiltreTaches());
+        filtreAvancementMaxSpinner.valueProperty().addListener((obs, o, n) -> appliquerFiltreTaches());
+
+        Button reinitialiser = new Button("Réinitialiser");
+        reinitialiser.setOnAction(event -> reinitialiserFiltresTaches());
+
+        filtreCompteurLabel.setStyle("-fx-text-fill:#64748B;");
+
+        HBox barre = new HBox(6,
+                filtreTitreField, filtreStatutBox,
+                filtreDebutPicker, filtreFinPicker,
+                new Label("Av. min"), filtreAvancementMinSpinner,
+                new Label("max"), filtreAvancementMaxSpinner,
+                reinitialiser, filtreCompteurLabel);
+        barre.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        return barre;
+    }
+
+    /** Recalcule le prédicat combiné de filtrage des tâches via {@link FiltresMetier}. */
+    private void appliquerFiltreTaches() {
+        CriteresFiltrageTache criteres = new CriteresFiltrageTache(
+                filtreTitreField.getText(),
+                filtreStatutBox.getValue(),
+                filtreDebutPicker.getValue(),
+                filtreFinPicker.getValue(),
+                filtreAvancementMinSpinner.getValue(),
+                filtreAvancementMaxSpinner.getValue());
+        tachesFiltrees.setPredicate(FiltresMetier.predicatTache(criteres));
+        filtreCompteurLabel.setText(tachesFiltrees.size() + " / " + taches.size() + " tâche(s)");
+    }
+
+    /** Remet tous les filtres de tâches à leur état neutre. */
+    private void reinitialiserFiltresTaches() {
+        filtreTitreField.clear();
+        filtreStatutBox.setValue("Tous");
+        filtreDebutPicker.setValue(null);
+        filtreFinPicker.setValue(null);
+        filtreAvancementMinSpinner.getValueFactory().setValue(0);
+        filtreAvancementMaxSpinner.getValueFactory().setValue(100);
+    }
+
     private void construireTablePhases() {
         phaseTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         phaseTable.getColumns().add(colPhase("Ordre", phase -> Integer.toString(phase.getOrdre())));
@@ -209,6 +293,19 @@ public final class PhaseTacheController {
                 phase -> phase.calculerAvancement() + " %"
         ));
         phaseTable.setItems(phases);
+        // Itération 3 (évolution 3) : menu contextuel sur les lignes de phases.
+        phaseTable.setRowFactory(table -> new TableRow<>() {
+            @Override
+            protected void updateItem(Phase item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setContextMenu(null);
+                    return;
+                }
+                setOnContextMenuRequested(event -> table.getSelectionModel().select(item));
+                setContextMenu(MenusContextuels.pourPhase(item, phaseTable.getSelectionModel()::select));
+            }
+        });
         phaseTable.getSelectionModel().selectedItemProperty().addListener((observable, oldPhase, newPhase) -> {
             phaseSelectionnee = newPhase;
             tacheSelectionnee = null;
@@ -242,7 +339,26 @@ public final class PhaseTacheController {
 
         tacheTable.getColumns().addAll(List.of(titreCol, responsableCol, avancementCol, etatCol));
         tacheTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        tacheTable.setItems(taches);
+        // Itération 3 (évolution 2) : la table affiche la liste filtrée des tâches.
+        tacheTable.setItems(tachesFiltrees);
+        // Itération 3 (évolution 3) : menu contextuel dynamique sur les lignes de tâches.
+        tacheTable.setRowFactory(table -> new TableRow<>() {
+            @Override
+            protected void updateItem(Tache item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setContextMenu(null);
+                    return;
+                }
+                setOnContextMenuRequested(event -> table.getSelectionModel().select(item));
+                setContextMenu(MenusContextuels.pourTache(
+                        item,
+                        tacheTable.getSelectionModel()::select,
+                        PhaseTacheController.this::supprimerTache,
+                        PhaseTacheController.this::afficherHistoriqueTache,
+                        PhaseTacheController.this::afficherFicheTache));
+            }
+        });
         tacheTable.getSelectionModel().selectedItemProperty().addListener(
                 (observable, oldTache, newTache) -> {
                     tacheSelectionnee = newTache;
@@ -251,6 +367,27 @@ public final class PhaseTacheController {
                     }
                 }
         );
+    }
+
+    /**
+     * Itération 3 (évolution 3) : ouvre la fiche détaillée en lecture seule
+     * d'une tâche, historique d'avancement compris.
+     */
+    private void afficherFicheTache(Tache tache) {
+        try {
+            DialogueFicheTache.afficher(tache, historiqueDAO.listerParTache(tache.getIdTache()));
+        } catch (SQLException exception) {
+            alerte("Historique indisponible : " + exception.getMessage());
+        }
+    }
+
+    /**
+     * Itération 3 (évolution 3) : sélectionne la tâche et recharge son
+     * historique dans la liste existante (action « Historique d'avancement »).
+     */
+    private void afficherHistoriqueTache(Tache tache) {
+        tacheTable.getSelectionModel().select(tache);
+        chargerHistorique();
     }
 
     private TableColumn<Phase, String> colPhase(
@@ -343,8 +480,16 @@ public final class PhaseTacheController {
                     : phaseSelectionnee.getIdPhase();
 
             phases.setAll(phaseDAO.listerParChantier(chantier.getIdChantier()));
+
+            // Itération 3 (évolution 4) : les tâches du chantier sont chargées en
+            // UNE seule jointure SQL (au lieu d'une requête par phase), puis
+            // regroupées en mémoire par phase.
+            java.util.Map<Integer, java.util.List<Tache>> tachesParPhase =
+                    tacheDAO.listerParChantier(chantier.getIdChantier()).stream()
+                            .collect(java.util.stream.Collectors.groupingBy(Tache::getIdPhase));
             for (Phase phase : phases) {
-                phase.getTaches().addAll(tacheDAO.listerParPhase(phase.getIdPhase()));
+                phase.getTaches().addAll(
+                        tachesParPhase.getOrDefault(phase.getIdPhase(), java.util.List.of()));
             }
 
             phaseSelectionnee = phases.stream()
@@ -368,6 +513,8 @@ public final class PhaseTacheController {
                 phaseSelectionnee.getTaches().clear();
                 phaseSelectionnee.getTaches().addAll(taches);
             }
+            // Itération 3 : le prédicat de filtre est réappliqué sur la nouvelle liste.
+            appliquerFiltreTaches();
             calculerProgression();
         } catch (SQLException exception) {
             alerte("Chargement des tâches impossible : " + exception.getMessage());
@@ -404,6 +551,9 @@ public final class PhaseTacheController {
                                 "A faire"
                         ));
                         charger();
+                        // Itération 3 : rafraîchissement temps réel du tableau de bord.
+                        BusEvenementsDonnees.getInstance().notifier(
+                                BusEvenementsDonnees.TypeEvenement.PHASE);
                     } catch (SQLException exception) {
                         alerte("Création impossible : " + exception.getMessage());
                     }
@@ -418,18 +568,16 @@ public final class PhaseTacheController {
 
         try {
             int nombreTaches = phaseDAO.compterTaches(phase.getIdPhase());
-            Alert confirmation = new Alert(
-                    Alert.AlertType.CONFIRMATION,
-                    "Cette phase contient " + nombreTaches
-                            + " tâche(s), elles seront supprimées.",
-                    ButtonType.OK,
-                    ButtonType.CANCEL
-            );
-            confirmation.setHeaderText("Supprimer « " + phase.getNom() + " » ?");
-            if (confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
+            // Itération 3 (évolution 3) : dialogue de confirmation structuré.
+            if (DialogueConfirmationSuppression.pourSuppressionPhase(phase, nombreTaches)
+                    .map(bouton -> bouton == ButtonType.OK)
+                    .orElse(false)) {
                 phaseDAO.supprimer(phase.getIdPhase());
                 phaseSelectionnee = null;
                 charger();
+                // Itération 3 : la suppression en cascade impacte les statistiques.
+                BusEvenementsDonnees.getInstance().notifier(
+                        BusEvenementsDonnees.TypeEvenement.PHASE);
             }
         } catch (SQLException exception) {
             alerte("Suppression impossible : " + exception.getMessage());
@@ -514,32 +662,46 @@ public final class PhaseTacheController {
 
             int idTacheEnregistree = tache.getIdTache();
             chargerTaches();
-            taches.stream()
+            // Itération 3 : la recherche s'appuie désormais sur la liste filtrée.
+            tachesFiltrees.stream()
                     .filter(element -> element.getIdTache() == idTacheEnregistree)
                     .findFirst()
                     .ifPresent(tacheTable.getSelectionModel()::select);
+            // Itération 3 : avancement et statuts modifiés → rafraîchir le tableau de bord.
+            BusEvenementsDonnees.getInstance().notifier(
+                    BusEvenementsDonnees.TypeEvenement.AVANCEMENT);
         } catch (SQLException exception) {
             alerte("Enregistrement impossible : " + exception.getMessage());
         }
     }
 
+    /** Supprime la tâche sélectionnée (bouton « Supprimer » de l'en-tête). */
     private void supprimerTache() {
-        Tache tache = tacheSelectionnee;
-        if (tache == null) {
+        supprimerTache(tacheSelectionnee);
+    }
+
+    /**
+     * Supprime la tâche fournie après confirmation structurée.
+     * Paramétrique afin d'être réutilisable par le menu contextuel (clic droit).
+     */
+    private void supprimerTache(Tache cible) {
+        if (cible == null) {
             return;
         }
 
-        Alert confirmation = new Alert(
-                Alert.AlertType.CONFIRMATION,
-                "Supprimer cette tâche ?",
-                ButtonType.OK,
-                ButtonType.CANCEL
-        );
-        if (confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
+        // Itération 3 (évolution 3) : dialogue de confirmation structuré.
+        if (DialogueConfirmationSuppression.pourSuppressionTache(cible)
+                .map(bouton -> bouton == ButtonType.OK)
+                .orElse(false)) {
             try {
-                tacheDAO.supprimer(tache.getIdTache());
-                viderFormulaire();
+                tacheDAO.supprimer(cible.getIdTache());
+                if (cible == tacheSelectionnee) {
+                    viderFormulaire();
+                }
                 chargerTaches();
+                // Itération 3 : la suppression d'une tâche modifie la répartition.
+                BusEvenementsDonnees.getInstance().notifier(
+                        BusEvenementsDonnees.TypeEvenement.TACHE);
             } catch (SQLException exception) {
                 alerte("Suppression impossible : " + exception.getMessage());
             }

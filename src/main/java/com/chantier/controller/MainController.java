@@ -6,23 +6,32 @@ import com.chantier.dao.UtilisateurDAO;
 import com.chantier.model.Chantier;
 import com.chantier.model.Ouvrier;
 import com.chantier.model.Utilisateur;
+import com.chantier.service.StatistiquesService;
+import com.chantier.service.dto.AvancementParChantier;
+import com.chantier.service.dto.RepartitionStatut;
+import com.chantier.service.dto.TableauBordStatistiques;
+import com.chantier.util.BusEvenementsDonnees;
 import com.chantier.util.DatabaseConnection;
 import com.chantier.util.SessionManager;
 import com.chantier.stock.view.StockView;
 import com.chantier.stock.view.MaterielView;
 import com.chantier.stock.view.DepensesView;
 import com.chantier.stock.view.Ui;
+import com.chantier.view.chart.BarreAvancementChantiers;
+import com.chantier.view.chart.PieChartStatutsTaches;
 
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.collections.transformation.SortedList;
+import javafx.concurrent.Task;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.chart.BarChart;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -32,6 +41,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Spinner;
@@ -100,6 +110,23 @@ public class MainController {
 
     private final DashboardDAO dashboardDAO = new DashboardDAO();
 
+    // ——— Itération 3 : statistiques et graphiques du tableau de bord ———
+
+    private final StatistiquesService statistiquesService = new StatistiquesService();
+
+    /** Conteneurs des deux graphiques, reconstruits à chaque affichage du tableau de bord. */
+    private VBox conteneurBarresAvancement;
+    private VBox conteneurCamembertStatuts;
+
+    /**
+     * Écouteur du bus d'événements : rafraîchit les graphiques après toute
+     * modification des données. Inerte si le tableau de bord n'est plus affiché
+     * (conteneur détaché de la scène), ce qui neutralise les abonnements des
+     * instances de contrôleurs précédentes.
+     */
+    private final java.util.function.Consumer<BusEvenementsDonnees.TypeEvenement>
+            abonneGraphiques = typeEvenement -> rafraichirGraphiques();
+
     private final Map<Integer, String> roleNames = new HashMap<>();
 
     private final ObservableList<Utilisateur> utilisateurs =
@@ -158,6 +185,9 @@ public class MainController {
             userAvatarLabel.setText(initialsFor(sessionUtilisateur.getNom()));
             sidebarAvatarLabel.setText(initialsFor(sessionUtilisateur.getNom()));
         }
+
+        // Itération 3 : rafraîchissement temps réel des graphiques du tableau de bord.
+        BusEvenementsDonnees.getInstance().abonner(abonneGraphiques);
 
         showDashboard();
     }
@@ -413,14 +443,163 @@ alert.setContentText(
         expensePanel.setMaxWidth(380);
         middle.getChildren().addAll(projectPanel, expensePanel);
 
+        // Itération 3 : rangée analytique (BarChart + PieChart), chargée en asynchrone.
+        HBox analytics = construireRangGraphiques();
+
         VBox actionsPanel = buildQuickActions(data);
-        page.getChildren().addAll(greeting, metrics, middle, actionsPanel);
+        page.getChildren().addAll(greeting, metrics, analytics, middle, actionsPanel);
 
         ScrollPane scrollPane = new ScrollPane(page);
         scrollPane.setFitToWidth(true);
         scrollPane.getStyleClass().add("dashboard-scroll");
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         contentArea.getChildren().setAll(scrollPane);
+    }
+
+    // ——— Itération 3 : construction et chargement asynchrone des graphiques ———
+
+    /**
+     * Construit la rangée analytique du tableau de bord : une carte BarChart
+     * (avancement à deux niveaux par chantier actif) et une carte PieChart
+     * (répartition des tâches par statut). Le chargement des données est
+     * déclenché immédiatement de façon asynchrone.
+     */
+    private HBox construireRangGraphiques() {
+        HBox rang = new HBox(16);
+        rang.getStyleClass().add("dashboard-analytics");
+
+        conteneurBarresAvancement = construireCarteGraphique(
+                "Avancement par chantier actif",
+                "Taux global : moyenne des tâches par phase, puis moyenne des phases");
+        conteneurCamembertStatuts = construireCarteGraphique(
+                "Répartition des tâches par statut",
+                "À faire, En cours, Terminée et En retard");
+
+        HBox.setHgrow(conteneurBarresAvancement, Priority.ALWAYS);
+        HBox.setHgrow(conteneurCamembertStatuts, Priority.ALWAYS);
+        conteneurBarresAvancement.setMaxWidth(Double.MAX_VALUE);
+        conteneurCamembertStatuts.setMaxWidth(Double.MAX_VALUE);
+
+        rang.getChildren().addAll(conteneurBarresAvancement, conteneurCamembertStatuts);
+        chargerGraphiquesAsynchronement();
+        return rang;
+    }
+
+    /** Crée une carte (titre, sous-titre, zone de contenu) pour un graphique. */
+    private VBox construireCarteGraphique(String titre, String sousTitre) {
+        VBox carte = new VBox(6);
+        carte.getStyleClass().addAll("panel", "dashboard-panel", "chart-card");
+
+        Label titreLabel = new Label(titre);
+        titreLabel.getStyleClass().add("section-title");
+        Label sousTitreLabel = new Label(sousTitre);
+        sousTitreLabel.getStyleClass().add("metric-note");
+        sousTitreLabel.setWrapText(true);
+
+        VBox contenu = new VBox();
+        contenu.getStyleClass().add("chart-card-contenu");
+        VBox.setVgrow(contenu, Priority.ALWAYS);
+
+        carte.getChildren().addAll(titreLabel, sousTitreLabel, contenu);
+        return carte;
+    }
+
+    /**
+     * Charge les statistiques dans un {@link Task} exécuté hors du thread
+     * d'application JavaFX : le SQL (agrégations MySQL) ne bloque jamais l'UI.
+     * Les résultats sont appliqués sur le thread FX via les callbacks de la tâche.
+     */
+    private void chargerGraphiquesAsynchronement() {
+        if (conteneurBarresAvancement == null || conteneurCamembertStatuts == null) {
+            return;
+        }
+
+        // Indicateurs de progression pendant le chargement.
+        ProgressIndicator indicateurBarres = new ProgressIndicator();
+        indicateurBarres.setPrefSize(64, 64);
+        ProgressIndicator indicateurCamembert = new ProgressIndicator();
+        indicateurCamembert.setPrefSize(64, 64);
+        conteneurBarresAvancement.getChildren().setAll(indicateurBarres);
+        conteneurCamembertStatuts.getChildren().setAll(indicateurCamembert);
+
+        Task<TableauBordStatistiques> tache = statistiquesService.chargerStatistiques();
+        tache.setOnSucceeded(event -> afficherGraphiques(tache.getValue()));
+        tache.setOnFailed(event -> afficherErreurGraphiques(tache.getException()));
+
+        Thread worker = new Thread(tache, "chargement-statistiques-dashboard");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    /** Applique les statistiques chargées aux deux conteneurs de graphiques. */
+    private void afficherGraphiques(TableauBordStatistiques statistiques) {
+        if (statistiques == null) {
+            return;
+        }
+
+        // BarChart : taux d'avancement à deux niveaux par chantier actif.
+        if (statistiques.avancementsParChantier().isEmpty()) {
+            conteneurBarresAvancement.getChildren().setAll(
+                    messageGraphiqueVide("Aucun chantier actif."));
+        } else {
+            BarChart<String, Number> barres =
+                    BarreAvancementChantiers.construire(statistiques.avancementsParChantier());
+            VBox.setVgrow(barres, Priority.ALWAYS);
+            conteneurBarresAvancement.getChildren().setAll(barres);
+        }
+
+        // PieChart : répartition des tâches par statut.
+        boolean aucuneTache = statistiques.repartitionParStatut().stream()
+                .allMatch(repartition -> repartition.nombreTaches() == 0);
+        if (aucuneTache) {
+            conteneurCamembertStatuts.getChildren().setAll(
+                    messageGraphiqueVide("Aucune tâche enregistrée."));
+        } else {
+            PieChart camembert = PieChartStatutsTaches.construire(
+                    statistiques.repartitionParStatut());
+            VBox.setVgrow(camembert, Priority.ALWAYS);
+            conteneurCamembertStatuts.getChildren().setAll(camembert);
+        }
+    }
+
+    /** Message affiché quand un graphique n'a aucune donnée à représenter. */
+    private Label messageGraphiqueVide(String texte) {
+        Label message = new Label(texte);
+        message.getStyleClass().add("empty-dashboard-note");
+        return message;
+    }
+
+    /** Remplace les deux graphiques par un message d'erreur lisible. */
+    private void afficherErreurGraphiques(Throwable exception) {
+        String detail = exception == null || exception.getMessage() == null
+                ? "erreur inconnue"
+                : exception.getMessage();
+
+        Label erreurBarres = new Label("Graphiques indisponibles : " + detail);
+        erreurBarres.getStyleClass().addAll("inline-feedback", "feedback-danger");
+        erreurBarres.setWrapText(true);
+        conteneurBarresAvancement.getChildren().setAll(erreurBarres);
+
+        Label erreurCamembert = new Label("Graphiques indisponibles : " + detail);
+        erreurCamembert.getStyleClass().addAll("inline-feedback", "feedback-danger");
+        erreurCamembert.setWrapText(true);
+        conteneurCamembertStatuts.getChildren().setAll(erreurCamembert);
+    }
+
+    /**
+     * Rafraîchissement temps réel appelé par le bus d'événements après toute
+     * modification en base. N'agit que si le tableau de bord est toujours
+     * affiché (conteneurs rattachés à une scène), évitant tout travail inutile
+     * et neutralisant les abonnements des contrôleurs précédemment détachés.
+     */
+    private void rafraichirGraphiques() {
+        boolean tableauDeBordAffiche = conteneurBarresAvancement != null
+                && conteneurCamembertStatuts != null
+                && conteneurBarresAvancement.getScene() != null
+                && conteneurCamembertStatuts.getScene() != null;
+        if (tableauDeBordAffiche) {
+            chargerGraphiquesAsynchronement();
+        }
     }
 
     private VBox metricCard(String heading, String value, String note, String icon,

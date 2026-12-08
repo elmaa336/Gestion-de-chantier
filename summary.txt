@@ -1,0 +1,54 @@
+# Gestion de Chantier - Project Summary
+
+## Project Overview
+A Java desktop application for construction site management following MVC architecture with MySQL database.
+
+## Key Features
+- Centralized tracking of construction sites (chantiers)
+- Worker management with qualifications and salary tracking
+- Task planning with progress tracking and delay detection
+- Stock and material management with minimal stock alerts
+- Expense tracking with budget comparison
+- Dashboard with KPIs and alerts
+- Role-based authentication system
+
+## Technical Details
+- **Language**: Java (JavaFX)
+- **Database**: MySQL
+- **ORM**: JDBC
+- **Build**: Maven
+- **Dependencies**:
+  - JavaFX 21.0.2
+  - MySQL Connector/J 9.1.0
+  - JUnit 5.11.4 (test only)
+
+## Project Structure
+- **Core packages**:
+  - com.chantier (main application)
+  - com.chantier.dao (data access layer)
+  - com.chantier.model (business entities)
+  - com.chantier.util (utility classes)
+  - com.chantier.stock (specialized modules)
+
+- **Key entities**:
+  - Chantier (construction site)
+  - Utilisateur (user)
+  - Ouvrier (worker)
+  - Phase (project phase)
+  - Tache (task)
+  - Depense (expense)
+
+- **Database tables**:
+  - chantier, utilisateur, ouvrier, phase, tache, depense
+  - Additional tables for stock/material management
+
+## Architecture
+- MVC pattern implementation
+- Session-based authentication
+- Role-based access control
+- JDBC for database access
+
+## References
+- README.md provides detailed documentation
+- Database connection configured in db.properties
+- Application designed for local network use without internet dependency

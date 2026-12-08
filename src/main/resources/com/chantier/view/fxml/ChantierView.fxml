@@ -4,6 +4,7 @@
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.DatePicker?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Spinner?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
@@ -25,7 +26,24 @@
         <HBox spacing="8.0" styleClass="user-filters">
             <TextField fx:id="searchField" promptText="Rechercher par nom, client ou adresse..."
                        styleClass="form-input" HBox.hgrow="ALWAYS" />
-            <ComboBox fx:id="etatFilterBox" prefWidth="140.0" styleClass="form-input" />
+            <ComboBox fx:id="etatFilterBox" prefWidth="130.0" styleClass="form-input" />
+            <Button fx:id="resetFiltresButton" onAction="#handleResetFiltres"
+                    styleClass="btn-secondary" text="Réinitialiser" />
+        </HBox>
+
+        <!-- Itération 3 : seconde ligne de filtres — plage de dates et seuils d'avancement. -->
+        <HBox spacing="8.0" styleClass="user-filters">
+            <Label styleClass="field-label" text="Du" minWidth="22.0" />
+            <DatePicker fx:id="dateDebutFiltrePicker" prefWidth="120.0" styleClass="form-input" />
+            <Label styleClass="field-label" text="au" minWidth="20.0" />
+            <DatePicker fx:id="dateFinFiltrePicker" prefWidth="120.0" styleClass="form-input" />
+            <Label styleClass="field-label" text="Avancement" minWidth="76.0" />
+            <Spinner fx:id="avancementMinSpinner" prefWidth="72.0" />
+            <Label styleClass="field-label" text="à" minWidth="12.0" />
+            <Spinner fx:id="avancementMaxSpinner" prefWidth="72.0" />
+            <!-- « % » littéral défini dans le contrôleur : la syntaxe FXML
+                 interprète toute valeur préfixée par % comme une clé de ressource. -->
+            <Label fx:id="uniteAvancementLabel" styleClass="field-label" minWidth="14.0" />
         </HBox>
 
         <TableView fx:id="chantierTable" styleClass="data-table" VBox.vgrow="ALWAYS">

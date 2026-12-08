@@ -984,3 +984,7 @@
 .action-purple { -fx-background-color: #F5F3FF; -fx-text-fill: #7C3AED; }
 .quick-action-title { -fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #0F172A; }
 .quick-action-note { -fx-font-size: 9px; -fx-text-fill: #64748B; }
+/* ——— Itération 3 : graphiques du tableau de bord (BarChart + PieChart) ——— */
+.dashboard-analytics { -fx-background-color: transparent; }
+.chart-card { -fx-padding: 16px; -fx-min-width: 340px; }
+.chart-card-contenu { -fx-min-height: 280px; -fx-alignment: center; }
