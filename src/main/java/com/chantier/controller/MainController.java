@@ -266,7 +266,7 @@ public class MainController {
         TabPane tabs = new TabPane();
         Tab stockTab = new Tab("Stock et mouvements", creerPageStock(new StockView()));
         Tab materielTab = new Tab("Matériel et affectations", creerPageStock(new MaterielView()));
-        Tab budgetTab = new Tab("Budget et dépenses - Chaima", creerPageStock(new DepensesView()));
+        Tab budgetTab = new Tab("Budget et dépenses",creerPageStock(new DepensesView()));
         stockTab.setClosable(false);
         materielTab.setClosable(false);
         budgetTab.setClosable(false);
