@@ -20,6 +20,9 @@ import com.chantier.stock.view.Ui;
 import com.chantier.view.chart.BarreAvancementChantiers;
 import com.chantier.view.chart.PieChartStatutsTaches;
 
+import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
+import javafx.animation.TranslateTransition;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -61,6 +64,8 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
+import javafx.scene.shape.SVGPath;
+import javafx.util.Duration;
 import javafx.util.StringConverter;
 
 import java.io.IOException;
@@ -128,6 +133,7 @@ public class MainController {
             abonneGraphiques = typeEvenement -> rafraichirGraphiques();
 
     private final Map<Integer, String> roleNames = new HashMap<>();
+    private final Map<Button, TranslateTransition> hoverTransitions = new HashMap<>();
 
     private final ObservableList<Utilisateur> utilisateurs =
             FXCollections.observableArrayList();
@@ -189,6 +195,7 @@ public class MainController {
         // Itération 3 : rafraîchissement temps réel des graphiques du tableau de bord.
         BusEvenementsDonnees.getInstance().abonner(abonneGraphiques);
 
+        configureNavigationMotion();
         showDashboard();
     }
 
@@ -264,6 +271,15 @@ public class MainController {
         materielTab.setClosable(false);
         budgetTab.setClosable(false);
         tabs.getTabs().addAll(stockTab, materielTab, budgetTab);
+        tabs.getSelectionModel().selectedItemProperty().addListener((observable, oldTab, newTab) -> {
+            if (newTab != null && newTab.getContent() != null) {
+                FadeTransition fade = new FadeTransition(Duration.millis(180), newTab.getContent());
+                fade.setFromValue(0.9);
+                fade.setToValue(1);
+                fade.setInterpolator(Interpolator.EASE_OUT);
+                fade.playFromStart();
+            }
+        });
         contentArea.getChildren().setAll(tabs);
     }
 
@@ -292,6 +308,7 @@ public class MainController {
             e.printStackTrace();
 
             Alert alert = new Alert(Alert.AlertType.ERROR);
+            applyWorkspaceDialogTheme(alert);
             alert.setTitle("Erreur");
             alert.setHeaderText(
                     "Impossible d'ouvrir Gestion des ouvriers"
@@ -319,6 +336,7 @@ public class MainController {
                 e.printStackTrace(new java.io.PrintWriter(sw));
             
                 Alert alert = new Alert(Alert.AlertType.ERROR);
+                applyWorkspaceDialogTheme(alert);
                 alert.setTitle("Erreur");
                 alert.setHeaderText("Impossible d'ouvrir Gestion des dépenses");
                 Throwable cause = e;
@@ -354,6 +372,7 @@ alert.setContentText(
             e.printStackTrace();
 
             Alert alert = new Alert(Alert.AlertType.ERROR);
+            applyWorkspaceDialogTheme(alert);
             alert.setTitle("Erreur");
             alert.setHeaderText(
                     "Impossible d'ouvrir Gestion des chantiers"
@@ -373,9 +392,40 @@ alert.setContentText(
 
                 if (route.equals(button.getUserData())) {
                     button.getStyleClass().add("nav-item-active");
+                    animateHover(button, 0, 0);
+                    FadeTransition fade = new FadeTransition(Duration.millis(160), button);
+                    fade.setFromValue(0.9);
+                    fade.setToValue(1);
+                    fade.setInterpolator(Interpolator.EASE_OUT);
+                    fade.playFromStart();
                 }
             }
         }
+    }
+
+    private void configureNavigationMotion() {
+        for (Node node : sidebarNav.getChildren()) {
+            if (node instanceof Button button && button.getStyleClass().contains("nav-item")) {
+                button.setOnMouseEntered(event -> {
+                    if (!button.getStyleClass().contains("nav-item-active")) {
+                        animateHover(button, 3, 0);
+                    }
+                });
+                button.setOnMouseExited(event -> animateHover(button, 0, 0));
+            }
+        }
+    }
+
+    private void animateHover(Button button, double x, double y) {
+        TranslateTransition transition = hoverTransitions.computeIfAbsent(button, target -> {
+            TranslateTransition animation = new TranslateTransition(Duration.millis(140), target);
+            animation.setInterpolator(Interpolator.EASE_OUT);
+            return animation;
+        });
+        transition.stop();
+        transition.setToX(x);
+        transition.setToY(y);
+        transition.playFromStart();
     }
 
     private String breadcrumbFor(String route) {
@@ -422,13 +472,13 @@ alert.setContentText(
         metrics.getStyleClass().add("dashboard-metrics");
         metrics.getChildren().addAll(
                 metricCard("Chantiers actifs", data == null ? "—" : Long.toString(data.activeProjects()),
-                        "En cours d'exécution", "⌂", "metric-amber", null),
+                        "En cours d'exécution", "M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5", "metric-amber", null),
                 metricCard("Ouvriers affectés", data == null ? "—" : Integer.toString(data.assignedWorkers()),
-                        "Affectations actives aujourd'hui", "♙", "metric-blue",
+                        "Affectations actives aujourd'hui", "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8M22 21v-2a4 4 0 0 0-3-3.87", "metric-blue",
                         data == null ? null : presenceBadge(data)),
                 budgetMetric(data),
                 metricCard("Alertes matériel", data == null ? "—" : Long.toString(data.criticalMaterials()),
-                        "Articles au seuil minimum", "⚠", "metric-red",
+                        "Articles au seuil minimum", "M12 3 22 21H2L12 3zM12 9v5M12 17h.01", "metric-red",
                         data == null ? null : (data.criticalMaterials() > 0 ? "Stock à vérifier" : "Stock normal"))
         );
 
@@ -438,9 +488,9 @@ alert.setContentText(
         VBox expensePanel = buildExpensePanel(data);
         HBox.setHgrow(projectPanel, Priority.ALWAYS);
         projectPanel.setMaxWidth(Double.MAX_VALUE);
-        expensePanel.setMinWidth(270);
-        expensePanel.setPrefWidth(320);
-        expensePanel.setMaxWidth(380);
+        expensePanel.setMinWidth(235);
+        expensePanel.setPrefWidth(285);
+        expensePanel.setMaxWidth(330);
         middle.getChildren().addAll(projectPanel, expensePanel);
 
         // Itération 3 : rangée analytique (BarChart + PieChart), chargée en asynchrone.
@@ -608,8 +658,7 @@ alert.setContentText(
         card.getStyleClass().add("metric-card");
         HBox top = new HBox(10);
         top.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        Label symbol = new Label(icon);
-        symbol.getStyleClass().addAll("metric-icon", colorStyle);
+        StackPane symbol = dashboardIcon(icon, "metric-icon", colorStyle);
         Label title = new Label(heading);
         title.getStyleClass().add("metric-heading");
         top.getChildren().addAll(symbol, title);
@@ -634,8 +683,7 @@ alert.setContentText(
         card.getStyleClass().add("metric-card");
         HBox top = new HBox(10);
         top.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        Label symbol = new Label("▤");
-        symbol.getStyleClass().addAll("metric-icon", "metric-green");
+        StackPane symbol = dashboardIcon("M3 6h18v15H3zM3 9h18M16 14h2", "metric-icon", "metric-green");
         Label heading = new Label("Budget consommé");
         heading.getStyleClass().add("metric-heading");
         top.getChildren().addAll(symbol, heading);
@@ -694,6 +742,8 @@ alert.setContentText(
         for (int i = 0; i < headings.length; i++) {
             Label label = new Label(headings[i]);
             label.getStyleClass().add("project-column-heading");
+            label.setMaxWidth(Double.MAX_VALUE);
+            GridPane.setHgrow(label, Priority.ALWAYS);
             rows.add(label, i, 0);
         }
 
@@ -790,7 +840,7 @@ alert.setContentText(
         chart.setStartAngle(90);
         chart.setPrefSize(190, 190);
         chart.setMinSize(165, 165);
-        String[] colors = {"#F97316", "#3B82F6", "#06B6D4", "#10B981", "#8B5CF6", "#F59E0B"};
+        String[] colors = {"#F4F4F5", "#D4D4D8", "#A1A1AA", "#71717A", "#52525B", "#3F3F46"};
         for (DashboardDAO.ExpenseCategory category : expenses) {
             PieChart.Data slice = new PieChart.Data(category.label(), category.amount().doubleValue());
             int colorIndex = chart.getData().size() % colors.length;
@@ -801,7 +851,7 @@ alert.setContentText(
         }
         StackPane chartStack = new StackPane(chart);
         chartStack.getStyleClass().add("expense-chart-wrap");
-        Circle hole = new Circle(44, Color.WHITE);
+        Circle hole = new Circle(44, Color.web("#191A1D"));
         hole.getStyleClass().add("expense-chart-hole");
         BigDecimal totalExpenses = data == null || data.spent() == null ? BigDecimal.ZERO : data.spent();
         Label chartTotal = new Label(abbreviatedMoney(totalExpenses));
@@ -845,13 +895,13 @@ alert.setContentText(
         HBox cards = new HBox(12);
         cards.getStyleClass().add("quick-actions-row");
         cards.getChildren().addAll(
-                quickAction("♙", "Pointer les ouvriers", "Saisir la présence du jour", "action-amber",
+                quickAction("M12 8v4l3 2M22 12a10 10 0 1 1-3-7.5", "Pointer les ouvriers", "Saisir la présence du jour", "action-amber",
                         () -> openAttendanceDialog(data)),
-                quickAction("＋", "Ajouter une dépense", "Enregistrer un achat", "action-blue",
+                quickAction("M5 3h14v18l-7-4-7 4zM9 8h6M9 12h6M9 16h3", "Ajouter une dépense", "Enregistrer un achat", "action-blue",
                         () -> navigateTo("depenses")),
-                quickAction("▣", "Inventaire stock", "Consulter les ressources", "action-green",
+                quickAction("M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10", "Inventaire stock", "Consulter les ressources", "action-green",
                         () -> navigateTo("materiaux")),
-                quickAction("⇩", "Rapport PDF", "Exporter les indicateurs", "action-purple",
+                quickAction("M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 16h6", "Rapport PDF", "Exporter les indicateurs", "action-purple",
                         this::showPdfUnavailable)
         );
         panel.getChildren().addAll(title, cards);
@@ -862,8 +912,7 @@ alert.setContentText(
         HBox card = new HBox(11);
         card.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         card.getStyleClass().add("quick-action-card");
-        Label symbol = new Label(icon);
-        symbol.getStyleClass().addAll("quick-action-icon", style);
+        StackPane symbol = dashboardIcon(icon, "quick-action-icon", style);
         VBox copy = new VBox(4);
         Label heading = new Label(title);
         heading.getStyleClass().add("quick-action-title");
@@ -876,6 +925,16 @@ alert.setContentText(
         HBox.setHgrow(card, Priority.ALWAYS);
         card.setMaxWidth(Double.MAX_VALUE);
         return card;
+    }
+
+    private StackPane dashboardIcon(String path, String... styleClasses) {
+        SVGPath icon = new SVGPath();
+        icon.setContent(path);
+        icon.getStyleClass().add("dashboard-line-icon");
+
+        StackPane badge = new StackPane(icon);
+        badge.getStyleClass().addAll(styleClasses);
+        return badge;
     }
 
     private void openAttendanceDialog(DashboardDAO.DashboardSnapshot data) {
@@ -954,6 +1013,7 @@ alert.setContentText(
         GridPane.setHgrow(hours, Priority.ALWAYS);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setPrefWidth(430);
+        applyWorkspaceDialogTheme(dialog);
 
         Optional<ButtonType> result = dialog.showAndWait();
         if (result.isPresent() && result.get() == saveType) {
@@ -981,10 +1041,23 @@ alert.setContentText(
 
     private void showInfo(String title, String message) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        applyWorkspaceDialogTheme(alert);
         alert.setTitle(title);
         alert.setHeaderText(null);
         alert.setContentText(message);
         alert.showAndWait();
+    }
+
+    private void applyWorkspaceDialogTheme(Dialog<?> dialog) {
+        var stylesheet = MainController.class.getResource("/css/style.css");
+        if (stylesheet == null) {
+            throw new IllegalStateException("Missing workspace stylesheet: /css/style.css");
+        }
+
+        String stylesheetUrl = stylesheet.toExternalForm();
+        if (!dialog.getDialogPane().getStylesheets().contains(stylesheetUrl)) {
+            dialog.getDialogPane().getStylesheets().add(stylesheetUrl);
+        }
     }
 
     private String presenceBadge(DashboardDAO.DashboardSnapshot data) {
@@ -1571,6 +1644,7 @@ alert.setContentText(
         Alert confirmation = new Alert(
                 Alert.AlertType.CONFIRMATION
         );
+        applyWorkspaceDialogTheme(confirmation);
 
         confirmation.setTitle("Supprimer l'utilisateur");
         confirmation.setHeaderText("Confirmer la suppression");
