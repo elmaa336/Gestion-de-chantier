@@ -130,7 +130,7 @@ gestion-de-chantier/
 
 ### Prérequis
 
-- **JDK** installé (version à préciser : 17 ou supérieure recommandée)
+- **JDK 25 LTS** installé
 - **MySQL** ou **XAMPP** (MySQL + phpMyAdmin)
 - **MySQL Connector/J** ajouté au projet
 - Un IDE Java : IntelliJ IDEA, Eclipse ou NetBeans

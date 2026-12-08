@@ -39,6 +39,41 @@ public class TacheDAO {
         return taches;
     }
 
+    /**
+     * Liste toutes les tâches d'un chantier en une seule jointure.
+     *
+     * <p>Optimisation (itération 3, évolution 4) : remplace le motif N+1
+     * consistant à appeler {@link #listerParPhase(int)} une fois par phase.
+     * Une seule requête paramétrée ramène les tâches du chantier avec le
+     * nom du responsable ; le regroupement par phase se fait en mémoire.</p>
+     *
+     * @param idChantier identifiant du chantier
+     * @return les tâches du chantier, triées par phase puis par échéance
+     */
+    public List<Tache> listerParChantier(int idChantier) throws SQLException {
+        String sql = """
+                SELECT t.*, CONCAT_WS(' ', o.prenom, o.nom) AS nom_responsable
+                FROM tache t
+                JOIN phase p ON p.id_phase = t.id_phase
+                LEFT JOIN ouvrier o
+                    ON o.id_ouvrier = t.id_ouvrier_responsable
+                WHERE p.id_chantier = ?
+                ORDER BY p.ordre, p.id_phase, t.date_fin_prevue, t.id_tache
+                """;
+
+        List<Tache> taches = new ArrayList<>();
+        try (Connection connection = DatabaseConnection.getInstance().getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, idChantier);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    taches.add(map(resultSet));
+                }
+            }
+        }
+        return taches;
+    }
+
     public int compterParChantier(int idChantier) throws SQLException {
         String sql = """
                 SELECT COUNT(*)
