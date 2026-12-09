@@ -1021,7 +1021,7 @@
 
 .root-canvas .logo-icon {
     -fx-fill: transparent;
-    -fx-stroke: #D4D4D8;
+    -fx-stroke: #8ABFA7;
     -fx-stroke-width: 1.8px;
     -fx-stroke-line-cap: round;
     -fx-stroke-line-join: round;
@@ -1083,18 +1083,9 @@
 .root-canvas .input-field:focused,
 .root-canvas .password-field:focused {
     -fx-background-color: rgba(255, 255, 255, 0.06);
-
-    -fx-border-color: #A1A1AA;
+    -fx-border-color: #8ABFA7;
     -fx-border-width: 1px;
-
-    -fx-effect: dropshadow(
-            gaussian,
-            rgba(255, 255, 255, 0.07),
-            9,
-            0.1,
-            0,
-            0
-    );
+    -fx-effect: dropshadow(gaussian, rgba(138, 191, 167, 0.22), 9, 0.1, 0, 0);
 }
 
 /* Password field reserves space for the eye button */
