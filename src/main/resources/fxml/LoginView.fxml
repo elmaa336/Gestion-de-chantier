@@ -52,7 +52,7 @@
             <Label text="Identifiant"
                    styleClass="login-field-label"/>
 
-            <TextField fx:id="loginField"
+            <TextField fx:id="usernameField"
                        promptText="Entrez votre identifiant"
                        onAction="#handleLogin"
                        styleClass="login-input"/>
@@ -81,8 +81,8 @@
                                styleClass="password-input-field"/>
                 </StackPane>
 
-                <Button fx:id="passwordToggleButton"
-                        onAction="#togglePasswordVisibility"
+                <Button fx:id="togglePasswordBtn"
+                        onAction="#handleTogglePassword"
                         accessibleText="Afficher le mot de passe"
                         styleClass="password-toggle">
 

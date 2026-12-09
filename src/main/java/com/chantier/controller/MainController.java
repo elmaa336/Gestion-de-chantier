@@ -91,18 +91,6 @@ public class MainController {
     private Label userInfoLabel;
 
     @FXML
-    private Label sidebarProfileName;
-
-    @FXML
-    private Label sidebarProfileRole;
-
-    @FXML
-    private Label userAvatarLabel;
-
-    @FXML
-    private Label sidebarAvatarLabel;
-
-    @FXML
     private Label pageBreadcrumbLabel;
 
     @FXML
@@ -162,10 +150,6 @@ public class MainController {
 
         if (sessionUtilisateur == null) {
             userInfoLabel.setText("Session non authentifiée");
-            sidebarProfileName.setText("Utilisateur");
-            sidebarProfileRole.setText("Session non authentifiée");
-            userAvatarLabel.setText("?");
-            sidebarAvatarLabel.setText("?");
         } else {
             try {
                 sessionRole = findRoleName(
@@ -186,10 +170,6 @@ public class MainController {
                                 + " · " + sessionRole
                 );
             }
-            sidebarProfileName.setText(sessionUtilisateur.getNom());
-            sidebarProfileRole.setText(sessionRole);
-            userAvatarLabel.setText(initialsFor(sessionUtilisateur.getNom()));
-            sidebarAvatarLabel.setText(initialsFor(sessionUtilisateur.getNom()));
         }
 
         // Itération 3 : rafraîchissement temps réel des graphiques du tableau de bord.
