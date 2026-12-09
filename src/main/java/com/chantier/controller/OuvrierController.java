@@ -2,19 +2,20 @@
 package com.chantier.controller;
 
 import com.chantier.dao.OuvrierDAO;
+import com.chantier.dao.QualificationDAO;
+import com.chantier.dao.AffectationDAO;
 import com.chantier.model.Ouvrier;
 import com.chantier.model.Qualification;
+import com.chantier.util.DatabaseConnection;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.control.TableRow;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 
 public class OuvrierController {
@@ -25,8 +26,15 @@ public class OuvrierController {
     @FXML private TextField telephoneField;
     @FXML private TextField salaireField;
 
+    @FXML private TextField rechercheField;
+    @FXML private TextField filterChantierField;
+    @FXML private TextField filterTauxPresenceField;
+
     @FXML private ComboBox<Qualification> qualificationCombo;
     @FXML private CheckBox actifCheck;
+
+    @FXML private ComboBox<Qualification> filtreQualificationCombo;
+    @FXML private CheckBox disponiblesCheck;
 
     @FXML private TableView<Ouvrier> ouvrierTable;
 
@@ -40,6 +48,10 @@ public class OuvrierController {
     @FXML private TableColumn<Ouvrier, Boolean> actifColumn;
 
     private final OuvrierDAO ouvrierDAO = new OuvrierDAO();
+    private final QualificationDAO qualificationDAO =
+            new QualificationDAO();
+    private final AffectationDAO affectationDAO =
+            new AffectationDAO();
 
     private final ObservableList<Ouvrier> listeOuvriers =
             FXCollections.observableArrayList();
@@ -47,16 +59,14 @@ public class OuvrierController {
     private final ObservableList<Qualification> listeQualifications =
             FXCollections.observableArrayList();
 
-    // Connexion MySQL
-    // A adapter avec DBConnection du membre 1
+    // Connexion à la base de données
     private Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(
-                "jdbc:mysql://localhost:3306/gestion_de_chantier",
-                "root",
-                "abdellah"
-        );
+        return DatabaseConnection
+                .getInstance()
+                .getConnection();
     }
 
+    // Initialisation
     @FXML
     public void initialize() {
 
@@ -92,49 +102,144 @@ public class OuvrierController {
         ouvrierTable.setItems(listeOuvriers);
 
         chargerQualifications();
+
+        filtreQualificationCombo.setItems(
+                FXCollections.observableArrayList(listeQualifications)
+        );
+
+        installerMenuContextuel();
+
         afficherOuvriers();
+
+        // Recherche automatique par texte
+        rechercheField.textProperty().addListener(
+                (observable, ancienneValeur, nouvelleValeur) ->
+                        appliquerRechercheMulticritere()
+        );
     }
 
     // Charger les qualifications
     private void chargerQualifications() {
 
-        String sql = "SELECT id_qualification, libelle FROM qualification";
-
         listeQualifications.clear();
 
-        try (Connection connection = getConnection();
-             PreparedStatement ps = connection.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
+        try (Connection connection = getConnection()) {
 
-            while (rs.next()) {
-                listeQualifications.add(
-                        new Qualification(
-                                rs.getInt("id_qualification"),
-                                rs.getString("libelle")
-                        )
-                );
-            }
+            listeQualifications.addAll(
+                    qualificationDAO.afficherToutes(connection)
+            );
 
             qualificationCombo.setItems(listeQualifications);
 
         } catch (SQLException e) {
-            afficherErreur("Erreur de chargement des qualifications", e);
+            afficherErreur(
+                    "Erreur de chargement des qualifications", e);
         }
     }
 
-    // Afficher les ouvriers
+    // Afficher tous les ouvriers
     @FXML
     public void afficherOuvriers() {
 
         listeOuvriers.clear();
 
         try (Connection connection = getConnection()) {
+
             listeOuvriers.addAll(
                     ouvrierDAO.afficherTous(connection)
             );
 
         } catch (SQLException e) {
             afficherErreur("Erreur de chargement des ouvriers", e);
+        }
+    }
+
+    // Recherche multicritère avancée
+    private void appliquerRechercheMulticritere() {
+
+        if (filtreQualificationCombo == null
+                || disponiblesCheck == null
+                || rechercheField == null) {
+            return;
+        }
+
+        String recherche = rechercheField.getText();
+
+        Qualification qualification =
+                filtreQualificationCombo.getValue();
+
+        int idQualification = (qualification == null)
+                ? 0
+                : qualification.getIdQualification();
+
+        boolean disponiblesSeulement =
+                disponiblesCheck.isSelected();
+
+        int idChantier = 0;
+        double tauxPresenceMinimum = -1;
+
+        // Filtre chantier
+        String chantierTexte = filterChantierField.getText().trim();
+
+        if (!chantierTexte.isEmpty()) {
+            try {
+                idChantier = Integer.parseInt(chantierTexte);
+
+                if (idChantier <= 0) {
+                    afficherMessage(
+                            "L'identifiant du chantier doit être positif.");
+                    return;
+                }
+
+            } catch (NumberFormatException e) {
+                afficherMessage(
+                        "Saisissez un identifiant de chantier valide.");
+                return;
+            }
+        }
+
+        // Filtre taux de présence
+        String tauxTexte =
+                filterTauxPresenceField.getText().trim();
+
+        if (!tauxTexte.isEmpty()) {
+            try {
+                tauxPresenceMinimum = Double.parseDouble(
+                        tauxTexte.replace(",", ".")
+                );
+
+                if (tauxPresenceMinimum < 0
+                        || tauxPresenceMinimum > 100) {
+                    afficherMessage(
+                            "Le taux doit être compris entre 0 et 100.");
+                    return;
+                }
+
+            } catch (NumberFormatException e) {
+                afficherMessage(
+                        "Saisissez un taux de présence valide.");
+                return;
+            }
+        }
+
+        listeOuvriers.clear();
+
+        try (Connection connection = getConnection()) {
+
+            listeOuvriers.addAll(
+                    ouvrierDAO.rechercherAvecFiltres(
+                            connection,
+                            recherche,
+                            idQualification,
+                            disponiblesSeulement,
+                            idChantier,
+                            tauxPresenceMinimum
+                    )
+            );
+
+        } catch (SQLException e) {
+            afficherErreur(
+                    "Erreur lors de la recherche multicritère", e);
         }
     }
 
@@ -155,7 +260,9 @@ public class OuvrierController {
                 prenomField.getText().trim(),
                 cinField.getText().trim(),
                 telephoneField.getText().trim(),
-                Double.parseDouble(salaireField.getText().trim()),
+                Double.parseDouble(
+                        salaireField.getText().trim().replace(",", ".")
+                ),
                 qualification.getIdQualification(),
                 actifCheck.isSelected()
         );
@@ -163,7 +270,7 @@ public class OuvrierController {
         try (Connection connection = getConnection()) {
 
             if (ouvrierDAO.ajouter(connection, ouvrier)) {
-                afficherMessage("Ouvrier ajoutÃ© avec succÃ¨s.");
+                afficherMessage("Ouvrier ajouté avec succès.");
                 viderChamps();
                 afficherOuvriers();
             }
@@ -177,11 +284,11 @@ public class OuvrierController {
     @FXML
     public void modifierOuvrier() {
 
-        Ouvrier selection = ouvrierTable.getSelectionModel()
-                .getSelectedItem();
+        Ouvrier selection =
+                ouvrierTable.getSelectionModel().getSelectedItem();
 
         if (selection == null) {
-            afficherMessage("SÃ©lectionnez un ouvrier.");
+            afficherMessage("Sélectionnez un ouvrier.");
             return;
         }
 
@@ -196,16 +303,22 @@ public class OuvrierController {
         selection.setPrenom(prenomField.getText().trim());
         selection.setCin(cinField.getText().trim());
         selection.setTelephone(telephoneField.getText().trim());
+
         selection.setSalaireJour(
-                Double.parseDouble(salaireField.getText().trim()));
+                Double.parseDouble(
+                        salaireField.getText().trim().replace(",", ".")
+                )
+        );
+
         selection.setIdQualification(
                 qualification.getIdQualification());
+
         selection.setActif(actifCheck.isSelected());
 
         try (Connection connection = getConnection()) {
 
             if (ouvrierDAO.modifier(connection, selection)) {
-                afficherMessage("Ouvrier modifiÃ© avec succÃ¨s.");
+                afficherMessage("Ouvrier modifié avec succès.");
                 viderChamps();
                 afficherOuvriers();
             }
@@ -219,15 +332,17 @@ public class OuvrierController {
     @FXML
     public void supprimerOuvrier() {
 
-        Ouvrier selection = ouvrierTable.getSelectionModel()
-                .getSelectedItem();
+        Ouvrier selection =
+                ouvrierTable.getSelectionModel().getSelectedItem();
 
         if (selection == null) {
-            afficherMessage("SÃ©lectionnez un ouvrier.");
+            afficherMessage("Sélectionnez un ouvrier.");
             return;
         }
 
-        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+        Alert confirmation =
+                new Alert(Alert.AlertType.CONFIRMATION);
+
         confirmation.setTitle("Confirmation");
         confirmation.setHeaderText("Supprimer cet ouvrier ?");
         confirmation.setContentText(selection.getNom());
@@ -240,23 +355,24 @@ public class OuvrierController {
                 if (ouvrierDAO.supprimer(
                         connection, selection.getIdOuvrier())) {
 
-                    afficherMessage("Ouvrier supprimÃ©.");
+                    afficherMessage("Ouvrier supprimé.");
                     viderChamps();
                     afficherOuvriers();
                 }
 
             } catch (SQLException e) {
-                afficherErreur("Erreur lors de la suppression", e);
+                afficherErreur(
+                        "Erreur lors de la suppression", e);
             }
         }
     }
 
-    // SÃ©lectionner un ouvrier dans le tableau
+    // Sélectionner un ouvrier
     @FXML
     public void selectionnerOuvrier() {
 
-        Ouvrier selection = ouvrierTable.getSelectionModel()
-                .getSelectedItem();
+        Ouvrier selection =
+                ouvrierTable.getSelectionModel().getSelectedItem();
 
         if (selection == null) {
             return;
@@ -273,8 +389,10 @@ public class OuvrierController {
         actifCheck.setSelected(selection.isActif());
 
         for (Qualification q : listeQualifications) {
+
             if (q.getIdQualification()
                     == selection.getIdQualification()) {
+
                 qualificationCombo.setValue(q);
                 break;
             }
@@ -297,7 +415,7 @@ public class OuvrierController {
         ouvrierTable.getSelectionModel().clearSelection();
     }
 
-    // VÃ©rifier les champs
+    // Vérifier les champs
     private boolean champsValides() {
 
         if (nomField.getText().isBlank()
@@ -312,34 +430,160 @@ public class OuvrierController {
         }
 
         try {
+
             double salaire = Double.parseDouble(
-                    salaireField.getText().trim());
+                    salaireField.getText().trim().replace(",", "."));
 
             if (salaire < 0) {
-                afficherMessage("Le salaire doit Ãªtre positif.");
+                afficherMessage(
+                        "Le salaire doit être positif.");
                 return false;
             }
 
         } catch (NumberFormatException e) {
-            afficherMessage("Le salaire doit Ãªtre un nombre valide.");
+            afficherMessage(
+                    "Le salaire doit être un nombre valide.");
             return false;
         }
 
         return true;
     }
 
+    // Appliquer les filtres
+    @FXML
+    public void appliquerFiltres() {
+        appliquerRechercheMulticritere();
+    }
+
+    // Réinitialiser les filtres
+    @FXML
+    public void reinitialiserFiltres() {
+
+        filtreQualificationCombo.getSelectionModel()
+                .clearSelection();
+
+        disponiblesCheck.setSelected(false);
+        rechercheField.clear();
+        filterChantierField.clear();
+        filterTauxPresenceField.clear();
+
+        appliquerRechercheMulticritere();
+    }
+
+    // Installer le menu contextuel sur les lignes du tableau
+    private void installerMenuContextuel() {
+
+        ouvrierTable.setRowFactory(table -> {
+
+            TableRow<Ouvrier> row = new TableRow<>();
+
+            MenuItem affecterItem =
+                    new MenuItem("Affectation rapide");
+
+            affecterItem.setOnAction(event -> {
+
+                Ouvrier ouvrier = row.getItem();
+
+                if (ouvrier != null) {
+                    affectationRapide(ouvrier);
+                }
+            });
+
+            ContextMenu menu = new ContextMenu(affecterItem);
+
+            row.setContextMenu(menu);
+
+            row.setOnContextMenuRequested(event -> {
+
+                if (!row.isEmpty()) {
+                    ouvrierTable.getSelectionModel()
+                            .select(row.getItem());
+                }
+            });
+
+            return row;
+        });
+    }
+
+    // Affectation rapide d'un ouvrier à un chantier
+    private void affectationRapide(Ouvrier ouvrier) {
+
+        TextInputDialog dialog = new TextInputDialog();
+
+        dialog.setTitle("Affectation rapide");
+        dialog.setHeaderText(
+                "Affecter " + ouvrier.getNom()
+                        + " " + ouvrier.getPrenom()
+        );
+        dialog.setContentText(
+                "Saisissez l'identifiant du chantier :"
+        );
+
+        dialog.showAndWait().ifPresent(texte -> {
+
+            try {
+
+                int idChantier = Integer.parseInt(texte.trim());
+
+                if (idChantier <= 0) {
+                    afficherMessage(
+                            "L'identifiant doit être positif.");
+                    return;
+                }
+
+                try (Connection connection = getConnection()) {
+
+                    boolean resultat =
+                            affectationDAO.affecterOuvrier(
+                                    connection,
+                                    ouvrier.getIdOuvrier(),
+                                    idChantier
+                            );
+
+                    if (resultat) {
+                        afficherMessage(
+                                "Ouvrier affecté au chantier avec succès.");
+                    } else {
+                        afficherMessage(
+                                "Cet ouvrier possède déjà une affectation active.");
+                    }
+
+                    appliquerRechercheMulticritere();
+                }
+
+            } catch (NumberFormatException e) {
+
+                afficherMessage(
+                        "Identifiant du chantier invalide.");
+
+            } catch (SQLException e) {
+
+                afficherErreur(
+                        "Erreur lors de l'affectation", e);
+            }
+        });
+    }
+
+    // Message d'information
     private void afficherMessage(String message) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+
+        Alert alert =
+                new Alert(Alert.AlertType.INFORMATION);
+
         alert.setContentText(message);
         alert.showAndWait();
     }
 
+    // Message d'erreur
     private void afficherErreur(String message, Exception e) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
+
+        Alert alert =
+                new Alert(Alert.AlertType.ERROR);
+
         alert.setTitle("Erreur");
         alert.setHeaderText(message);
         alert.setContentText(e.getMessage());
+
         alert.showAndWait();
     }
 }
-

@@ -253,6 +253,8 @@ public class MainController {
             case "users" -> showUtilisateurs();
             case "chantiers" -> showChantiers();
             case "ouvriers" -> showOuvriers();
+            case "pointages" -> showPointages();
+            case "statistics" -> showStatistics();
             case "materiaux" -> showStockEtMateriel();
             case "depenses" -> showDepenses();
             default -> showPlaceholder(route);
@@ -382,6 +384,57 @@ alert.setContentText(
         }
     }
 
+    // Gestion des pointages
+    private void showPointages() {
+
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource(
+                            "/com/chantier/view/fxml/PointageView.fxml"
+                    )
+            );
+
+            Parent view = loader.load();
+
+            contentArea.getChildren().setAll(view);
+
+        } catch (IOException | RuntimeException e) {
+
+            e.printStackTrace();
+
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Erreur");
+            alert.setHeaderText(
+                    "Impossible d'ouvrir Gestion des pointages"
+            );
+            alert.setContentText(e.getMessage());
+            alert.showAndWait();
+        }
+    }
+
+    private void showStatistics() {
+
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource(
+                            "/com/chantier/view/fxml/StatisticsView.fxml"
+                    )
+            );
+
+            Parent view = loader.load();
+
+            contentArea.getChildren().setAll(view);
+
+        } catch (IOException | RuntimeException e) {
+
+            e.printStackTrace();
+
+            showPlaceholder(
+                    "Erreur lors du chargement des statistiques"
+            );
+        }
+    }
+
     private void setActiveNavigation(String route) {
 
         for (Node node : sidebarNav.getChildren()) {
@@ -434,11 +487,17 @@ alert.setContentText(
             case "users" -> "Administration / Utilisateurs";
             case "chantiers" -> "Opérations / Chantiers";
             case "ouvriers" -> "Équipes / Personnel & Ouvriers";
+            case "pointages" -> "Équipes / Pointages";
             case "materiaux" -> "Ressources / Matériel & Stocks";
             case "depenses" -> "Finances / Dépenses";
+            case "statistics" -> "Analyse / Statistiques";
             default -> "Tableau de bord";
         };
     }
+
+    // =========================================================
+    // DASHBOARD
+    // =========================================================
 
     private void showDashboard() {
         DashboardDAO.DashboardSnapshot data = null;
@@ -1112,6 +1171,10 @@ alert.setContentText(
         return text.substring(0, 1).toUpperCase(Locale.FRENCH) + text.substring(1);
     }
 
+    // =========================================================
+    // PLACEHOLDER
+    // =========================================================
+
     private void showPlaceholder(String module) {
 
         VBox page = new VBox(8);
@@ -1130,6 +1193,10 @@ alert.setContentText(
 
         contentArea.getChildren().setAll(page);
     }
+
+    // =========================================================
+    // GESTION DES UTILISATEURS
+    // =========================================================
 
     private void showUtilisateurs() {
 

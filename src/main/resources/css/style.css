@@ -2147,3 +2147,191 @@
 .app-shell .scroll-bar .thumb {
     -fx-background-color: #414348;
 }
+
+
+/* =========================================
+   LOGIN PAGE - DARK PREMIUM DESIGN
+   ========================================= */
+
+.login-screen {
+    -fx-background-color: #18181B;
+    -fx-alignment: center;
+    -fx-padding: 30px;
+}
+
+.login-card {
+    -fx-background-color: linear-gradient(
+        to bottom,
+        #303033,
+        #252528
+    );
+    -fx-background-radius: 24px;
+    -fx-border-color: #414145;
+    -fx-border-radius: 24px;
+    -fx-border-width: 1.5px;
+    -fx-padding: 35px 48px;
+    -fx-effect: dropshadow(
+        gaussian,
+        rgba(0,0,0,0.35),
+        30,
+        0.2,
+        0,
+        12
+    );
+}
+
+.login-brand-mark {
+    -fx-background-color: #3A3A3E;
+    -fx-background-radius: 18px;
+    -fx-border-color: #48484D;
+    -fx-border-radius: 18px;
+    -fx-border-width: 1px;
+}
+
+.login-building-icon {
+    -fx-fill: transparent;
+    -fx-stroke: #D4D4D8;
+    -fx-stroke-width: 2px;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+
+.login-brand-kicker {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #A1A1AA;
+}
+
+.login-title {
+    -fx-font-size: 29px;
+    -fx-font-weight: 500;
+    -fx-text-fill: #F4F4F5;
+}
+
+.login-subtitle {
+    -fx-font-size: 12px;
+    -fx-text-fill: #A1A1AA;
+    -fx-text-alignment: center;
+}
+
+.login-field {
+    -fx-spacing: 8px;
+}
+
+.login-field-label {
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #D4D4D8;
+}
+
+.login-input,
+.password-input-field {
+    -fx-background-color: #343438;
+    -fx-background-radius: 11px;
+    -fx-border-color: #414146;
+    -fx-border-radius: 11px;
+    -fx-border-width: 1px;
+    -fx-padding: 13px 15px;
+    -fx-font-size: 13px;
+    -fx-text-fill: #F4F4F5;
+    -fx-prompt-text-fill: #85858D;
+    -fx-pref-height: 52px;
+    -fx-min-height: 52px;
+}
+
+.login-input:focused,
+.password-input-field:focused {
+    -fx-border-color: #8B8B91;
+    -fx-background-color: #37373B;
+}
+
+.login-password-input {
+    -fx-background-color: #343438;
+    -fx-background-radius: 11px;
+    -fx-border-color: #414146;
+    -fx-border-radius: 11px;
+    -fx-border-width: 1px;
+    -fx-padding: 0 8px 0 0;
+    -fx-pref-height: 52px;
+    -fx-min-height: 52px;
+}
+
+.login-password-input.focused {
+    -fx-border-color: #8B8B91;
+}
+
+.login-password-input .password-input-field {
+    -fx-background-color: transparent;
+    -fx-background-radius: 11px;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+}
+
+.password-toggle {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 7px;
+    -fx-min-width: 38px;
+    -fx-pref-width: 38px;
+    -fx-max-width: 38px;
+    -fx-min-height: 38px;
+    -fx-pref-height: 38px;
+    -fx-max-height: 38px;
+}
+
+.password-toggle:hover {
+    -fx-background-color: #45454A;
+    -fx-background-radius: 8px;
+}
+
+.password-eye-icon {
+    -fx-fill: transparent;
+    -fx-stroke: #A1A1AA;
+    -fx-stroke-width: 1.6px;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+
+.login-submit {
+    -fx-background-color: #8CCBB5;
+    -fx-background-radius: 11px;
+    -fx-border-color: transparent;
+    -fx-text-fill: #10251F;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-pref-height: 54px;
+    -fx-min-height: 54px;
+    -fx-max-height: 54px;
+    -fx-cursor: hand;
+}
+
+.login-submit:hover {
+    -fx-background-color: #A1D9C5;
+}
+
+.login-submit:pressed {
+    -fx-background-color: #75BBA4;
+}
+
+.login-error {
+    -fx-background-color: #4A292B;
+    -fx-background-radius: 8px;
+    -fx-border-color: #7F3B40;
+    -fx-border-radius: 8px;
+    -fx-padding: 9px;
+    -fx-text-fill: #FFB4B4;
+    -fx-font-size: 11px;
+}
+
+.login-footer-title {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #A1A1AA;
+}
+
+.login-footer-version {
+    -fx-font-size: 10px;
+    -fx-text-fill: #71717A;
+}
+
+
