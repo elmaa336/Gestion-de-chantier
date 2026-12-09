@@ -75,5 +75,11 @@ public final class DatabaseConnection {
 
         return DriverManager.getConnection(url, user, password);
     }
+    
+    /** Opens a new connection for Stock, Materiel and Depenses. */
+    public Connection openNewConnection() throws SQLException { 
+       return DriverManager.getConnection(url, user, password);
+    }
+
 
 }

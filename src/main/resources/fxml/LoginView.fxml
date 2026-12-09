@@ -79,7 +79,6 @@
                                visible="false"
                                managed="false"
                                styleClass="password-input-field"/>
-
                 </StackPane>
 
                 <Button fx:id="passwordToggleButton"
@@ -98,7 +97,6 @@
                                      visible="false"
                                      styleClass="password-eye-icon"
                                      content="M 2 2 L 16 16"/>
-
                         </StackPane>
                     </graphic>
                 </Button>
@@ -128,5 +126,4 @@
         <Region VBox.vgrow="ALWAYS"/>
 
     </VBox>
-
 </StackPane>

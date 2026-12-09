@@ -17,7 +17,6 @@
 
     <top>
         <HBox styleClass="app-header">
-
             <HBox alignment="CENTER_LEFT"
                   spacing="12.0"
                   styleClass="sidebar-brand">
@@ -61,44 +60,92 @@
                     onAction="#handleNavigation"
                     maxWidth="Infinity"
                     styleClass="nav-item nav-item-active"
-                    userData="dashboard"/>
+                    userData="dashboard">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5M9 21v-6h6v6"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
+            </Button>
 
             <Button text="Chantiers"
                     onAction="#handleNavigation"
                     maxWidth="Infinity"
                     styleClass="nav-item"
-                    userData="chantiers"/>
+                    userData="chantiers">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M3 21h18M5 21V8h14v13M9 8V4h6v4M9 13h2M13 13h2M9 17h2M13 17h2"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
+            </Button>
 
             <Button text="Personnel &amp; Ouvriers"
                     onAction="#handleNavigation"
                     maxWidth="Infinity"
                     styleClass="nav-item"
-                    userData="ouvriers"/>
+                    userData="ouvriers">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
+            </Button>
 
-            <!-- Nouveau bouton Gestion des Pointages -->
             <Button text="Pointages"
                     onAction="#handleNavigation"
                     maxWidth="Infinity"
                     styleClass="nav-item"
-                    userData="pointages"/>
+                    userData="pointages">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M12 8v4l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
+            </Button>
 
             <Button text="Statistiques"
                     onAction="#handleNavigation"
                     maxWidth="Infinity"
                     styleClass="nav-item"
-                    userData="statistics"/>
+                    userData="statistics">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M4 19V9M10 19V5M16 19v-7M22 19H2"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
+            </Button>
 
             <Button text="Matériel &amp; Stocks"
                     onAction="#handleNavigation"
                     maxWidth="Infinity"
                     styleClass="nav-item"
-                    userData="materiaux"/>
+                    userData="materiaux">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
+            </Button>
 
             <Button text="Dépenses"
                     onAction="#handleNavigation"
                     maxWidth="Infinity"
                     styleClass="nav-item"
-                    userData="depenses"/>
+                    userData="depenses">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M5 3h14v18l-7-4-7 4zM9 8h6M9 12h6M9 16h3"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
+            </Button>
 
             <Label text="ADMINISTRATION"
                    styleClass="sidebar-section-label"/>
@@ -107,7 +154,14 @@
                     onAction="#handleNavigation"
                     maxWidth="Infinity"
                     styleClass="nav-item"
-                    userData="users"/>
+                    userData="users">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
+            </Button>
 
             <Region VBox.vgrow="ALWAYS"/>
 

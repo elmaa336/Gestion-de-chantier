@@ -2,6 +2,7 @@
 package com.chantier.dao;
 
 import com.chantier.model.Ouvrier;
+import com.chantier.util.DatabaseConnection;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -14,6 +15,12 @@ import java.util.List;
 import java.util.Map;
 
 public class OuvrierDAO {
+    /** Lister les ouvriers disponibles pour les autres modules de l'application. */
+    public List<Ouvrier> afficherTous() throws SQLException {
+        try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+            return afficherTous(connection);
+        }
+    }
 
     // ==========================================
     // AJOUTER UN OUVRIER

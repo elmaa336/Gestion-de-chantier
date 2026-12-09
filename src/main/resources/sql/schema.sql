@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS `categorie_depense` (
 CREATE TABLE IF NOT EXISTS `chantier` (
   `id_chantier` INT NOT NULL AUTO_INCREMENT,
   `nom` VARCHAR(150) NOT NULL,
+  `client` VARCHAR(150) NOT NULL,
   `adresse` TEXT DEFAULT NULL,
   `budget_previsionnel` DECIMAL(15,2) DEFAULT 0.00,
   `etat` VARCHAR(50) DEFAULT 'En cours',
@@ -118,7 +119,7 @@ CREATE TABLE IF NOT EXISTS `phase` (
 CREATE TABLE IF NOT EXISTS `tache` (
   `id_tache` INT NOT NULL AUTO_INCREMENT,
   `id_phase` INT NOT NULL,
-  `id_responsable` INT DEFAULT NULL,
+  `id_ouvrier_responsable` INT DEFAULT NULL,
   `titre` VARCHAR(150) NOT NULL,
   `date_debut` DATE DEFAULT NULL,
   `date_fin_prevue` DATE DEFAULT NULL,
@@ -127,11 +128,11 @@ CREATE TABLE IF NOT EXISTS `tache` (
   `statut` VARCHAR(50) DEFAULT 'A faire',
   PRIMARY KEY (`id_tache`),
   KEY `idx_tache_phase` (`id_phase`),
-  KEY `idx_tache_responsable` (`id_responsable`),
+  KEY `idx_tache_ouvrier_responsable` (`id_ouvrier_responsable`),
   CONSTRAINT `fk_tache_phase` FOREIGN KEY (`id_phase`)
     REFERENCES `phase` (`id_phase`) ON DELETE CASCADE,
-  CONSTRAINT `fk_tache_resp` FOREIGN KEY (`id_responsable`)
-    REFERENCES `utilisateur` (`id_user`) ON DELETE SET NULL
+  CONSTRAINT `fk_tache_ouvrier_responsable` FOREIGN KEY (`id_ouvrier_responsable`)
+    REFERENCES `ouvrier` (`id_ouvrier`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE IF NOT EXISTS `affectation` (
@@ -298,3 +299,18 @@ INSERT IGNORE INTO `utilisateur`
   (`nom`, `login`, `mot_de_passe_hash`, `id_role`, `actif`)
 SELECT 'Gestionnaire', 'gestionnaire', 'gestionnaire123', `id_role`, 1
 FROM `role` WHERE `libelle` = 'GESTIONNAIRE';
+CREATE TABLE IF NOT EXISTS historique_tache (
+  id_historique INT NOT NULL AUTO_INCREMENT,
+  id_tache INT NOT NULL,
+  id_utilisateur INT DEFAULT NULL,
+  avancement_avant INT NOT NULL,
+  avancement_apres INT NOT NULL,
+  commentaire VARCHAR(500) DEFAULT NULL,
+  date_modification DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id_historique),
+  KEY idx_historique_tache_date (id_tache, date_modification),
+  CONSTRAINT fk_historique_tache FOREIGN KEY (id_tache)
+    REFERENCES tache (id_tache) ON DELETE CASCADE,
+  CONSTRAINT fk_historique_utilisateur FOREIGN KEY (id_utilisateur)
+    REFERENCES utilisateur (id_user) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
