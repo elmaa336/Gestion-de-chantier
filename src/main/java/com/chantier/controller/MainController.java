@@ -6,7 +6,7 @@ import com.chantier.dao.UtilisateurDAO;
 import com.chantier.model.Chantier;
 import com.chantier.model.Ouvrier;
 import com.chantier.model.Utilisateur;
-import com.chantier.util.DatabaseConnection;
+import com.chantier.util.DatabaseException;
 import com.chantier.util.SessionManager;
 import com.chantier.stock.view.StockView;
 import com.chantier.stock.view.MaterielView;
@@ -63,10 +63,6 @@ import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -144,7 +140,7 @@ public class MainController {
                 sessionRole = findRoleName(
                         sessionUtilisateur.getIdRole()
                 );
-            } catch (SQLException e) {
+            } catch (DatabaseException e) {
                 sessionRole = "Rôle indisponible";
                 userInfoLabel.setText(
                         sessionUtilisateur.getNom()
@@ -205,7 +201,7 @@ public class MainController {
             showInfo("Notifications", count == 0
                     ? "Aucune alerte de stock critique."
                     : count + " article(s) ont atteint leur seuil minimum de stock.");
-        } catch (SQLException | RuntimeException e) {
+        } catch (DatabaseException | RuntimeException e) {
             showInfo("Notifications", "Impossible de charger les alertes : " + e.getMessage());
         }
     }
@@ -415,7 +411,7 @@ alert.setContentText(
         String loadError = null;
         try {
             data = dashboardDAO.charger();
-        } catch (SQLException | RuntimeException e) {
+        } catch (DatabaseException | RuntimeException e) {
             loadError = "Les données du tableau de bord n'ont pas pu être chargées : " + e.getMessage();
         }
 
@@ -808,7 +804,7 @@ alert.setContentText(
                 workerBox.setItems(FXCollections.observableArrayList(
                         dashboardDAO.listerOuvriersAffectes(selected.chantier().getIdChantier())));
                 if (!workerBox.getItems().isEmpty()) workerBox.getSelectionModel().selectFirst();
-            } catch (SQLException e) {
+            } catch (DatabaseException e) {
                 workerBox.getItems().clear();
                 showInfo("Pointage", "Impossible de charger les ouvriers affectés : " + e.getMessage());
             }
@@ -850,7 +846,7 @@ alert.setContentText(
                 showInfo("Pointage enregistré", worker.getNom() + " " + worker.getPrenom()
                         + " : " + statusBox.getValue().toLowerCase(Locale.FRENCH) + ".");
                 showDashboard();
-            } catch (SQLException e) {
+            } catch (DatabaseException e) {
                 showInfo("Erreur de pointage", e.getMessage());
             }
         }
@@ -989,7 +985,7 @@ alert.setContentText(
                     "Sélectionnez un compte ou créez-en un."
             );
 
-        } catch (SQLException e) {
+        } catch (DatabaseException e) {
 
             showDatabaseError(
                     "Chargement des utilisateurs impossible",
@@ -1301,33 +1297,12 @@ alert.setContentText(
         return group;
     }
 
-    private void loadRoleOptions() throws SQLException {
-
-        String sql =
-                "SELECT id_role, libelle FROM role ORDER BY libelle";
-
+    private void loadRoleOptions() throws DatabaseException {
         List<RoleOption> roles = new ArrayList<>();
-
-        try (
-                Connection connection =
-                        DatabaseConnection.getInstance().getConnection();
-
-                PreparedStatement statement =
-                        connection.prepareStatement(sql);
-
-                ResultSet resultSet = statement.executeQuery()
-        ) {
-
-            while (resultSet.next()) {
-
-                RoleOption role = new RoleOption(
-                        resultSet.getInt("id_role"),
-                        resultSet.getString("libelle")
-                );
-
-                roles.add(role);
-                roleNames.put(role.id(), role.name());
-            }
+        for (Map.Entry<Integer, String> entry : utilisateurDAO.listerRoles().entrySet()) {
+            RoleOption role = new RoleOption(entry.getKey(), entry.getValue());
+            roles.add(role);
+            roleNames.put(role.id(), role.name());
         }
 
         roleBox.setItems(
@@ -1335,7 +1310,7 @@ alert.setContentText(
         );
     }
 
-    private void refreshUtilisateurs() throws SQLException {
+    private void refreshUtilisateurs() throws DatabaseException {
 
         utilisateurs.setAll(
                 utilisateurDAO.listerTous()
@@ -1439,7 +1414,7 @@ alert.setContentText(
                 }
             }
 
-        } catch (SQLException e) {
+        } catch (DatabaseException e) {
 
             showDatabaseError(
                     creating
@@ -1507,7 +1482,7 @@ alert.setContentText(
                 );
             }
 
-        } catch (SQLException e) {
+        } catch (DatabaseException e) {
 
             showDatabaseError(
                     "Suppression de l'utilisateur impossible",
@@ -1675,36 +1650,14 @@ alert.setContentText(
         }
     }
 
-    private String findRoleName(int idRole)
-            throws SQLException {
-
-        String sql =
-                "SELECT libelle FROM role WHERE id_role = ?";
-
-        try (
-                Connection connection =
-                        DatabaseConnection.getInstance().getConnection();
-
-                PreparedStatement statement =
-                        connection.prepareStatement(sql)
-        ) {
-
-            statement.setInt(1, idRole);
-            try (
-                    ResultSet resultSet =
-                            statement.executeQuery()
-            ) {
-
-                return resultSet.next()
-                        ? resultSet.getString("libelle")
-                        : "Rôle inconnu";
-            }
-        }
+    private String findRoleName(int idRole) throws DatabaseException {
+        return Optional.ofNullable(utilisateurDAO.nomRole(idRole))
+                .orElse("Rôle inconnu");
     }
 
     private void showDatabaseError(
             String action,
-            SQLException exception
+            DatabaseException exception
     ) {
 
         setFormFeedback(

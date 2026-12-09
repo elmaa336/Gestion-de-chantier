@@ -8,10 +8,9 @@ import javafx.scene.control.*;
 
 import com.chantier.dao.DepenseDAO;
 import com.chantier.model.Depense;
-import com.chantier.util.DatabaseConnection;
+import com.chantier.util.DatabaseException;
 
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.time.LocalDate;
 
 public class DepenseController {
@@ -29,7 +28,7 @@ public class DepenseController {
     @FXML private TableColumn<Depense, BigDecimal> montantColumn;
     @FXML private TableColumn<Depense, LocalDate> dateColumn;
 
-    private DepenseDAO dao;
+    private final DepenseDAO dao = new DepenseDAO();
 
     @FXML
     public void initialize() {
@@ -89,15 +88,7 @@ public class DepenseController {
                 }
             });
 
-        try {
-            dao = new DepenseDAO(DatabaseConnection.getInstance().getConnection());
-            actualiser();
-
-        } catch (SQLException e) {
-            afficherErreur(
-                "Connexion MySQL impossible : " + e.getMessage()
-            );
-        }
+        actualiser();
     }
 
     private int lireId(TextField champ, String nom) {
@@ -177,8 +168,6 @@ public class DepenseController {
     @FXML
     private void ajouter() {
 
-        if (!verifierConnexion()) return;
-
         try {
             Depense depense = lireFormulaire();
 
@@ -198,15 +187,13 @@ public class DepenseController {
                 );
             }
 
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | DatabaseException e) {
             afficherErreur(e.getMessage());
         }
     }
 
     @FXML
     private void modifier() {
-
-        if (!verifierConnexion()) return;
 
         Depense selection =
             depenseTable.getSelectionModel().getSelectedItem();
@@ -234,15 +221,13 @@ public class DepenseController {
                 afficherErreur("Modification impossible.");
             }
 
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | DatabaseException e) {
             afficherErreur(e.getMessage());
         }
     }
 
     @FXML
     private void supprimer() {
-
-        if (!verifierConnexion()) return;
 
         Depense selection =
             depenseTable.getSelectionModel().getSelectedItem();
@@ -268,33 +253,35 @@ public class DepenseController {
             return;
         }
 
-        if (dao.supprimer(selection.getIdDepense())) {
-
-            afficherInfo("DÃ©pense supprimÃ©e avec succÃ¨s.");
-            effacer();
-            actualiser();
-
-        } else {
-            afficherErreur("Suppression impossible.");
+        try {
+            if (dao.supprimer(selection.getIdDepense())) {
+                afficherInfo("Dépense supprimée avec succès.");
+                effacer();
+                actualiser();
+            } else {
+                afficherErreur("Suppression impossible.");
+            }
+        } catch (DatabaseException exception) {
+            afficherErreur(exception.getMessage());
         }
     }
 
     @FXML
     private void actualiser() {
 
-        if (dao != null) {
+        try {
             depenseTable.setItems(
                 FXCollections.observableArrayList(
                     dao.afficherToutes()
                 )
             );
+        } catch (DatabaseException exception) {
+            afficherErreur(exception.getMessage());
         }
     }
 
     @FXML
     private void filtrerParChantier() {
-
-        if (!verifierConnexion()) return;
 
         try {
             int idChantier = lireId(
@@ -308,7 +295,7 @@ public class DepenseController {
                 )
             );
 
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | DatabaseException e) {
             afficherErreur(e.getMessage());
         }
     }
@@ -326,16 +313,6 @@ public class DepenseController {
         libelleField.clear();
         montantField.clear();
         datePicker.setValue(LocalDate.now());
-    }
-
-    private boolean verifierConnexion() {
-
-        if (dao == null) {
-            afficherErreur("Base de donnÃ©es non connectÃ©e.");
-            return false;
-        }
-
-        return true;
     }
 
     private void afficherErreur(String message) {

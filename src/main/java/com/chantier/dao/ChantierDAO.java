@@ -1,7 +1,9 @@
 package com.chantier.dao;
 
 import com.chantier.model.Chantier;
+import com.chantier.util.DatabaseException;
 import com.chantier.util.DatabaseConnection;
+import com.chantier.util.SqlExceptionHandler;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -18,7 +20,8 @@ import java.util.HashMap;
 
 public class ChantierDAO {
 
-    public int ajouter(Chantier chantier) throws SQLException {
+    public int ajouter(Chantier chantier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = "INSERT INTO chantier (nom, client, adresse, budget_previsionnel, etat, date_debut, date_fin_prevue, id_chef, id_conducteur) "
                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
@@ -57,7 +60,7 @@ public class ChantierDAO {
 
             int affectedRows = statement.executeUpdate();
             if (affectedRows == 0) {
-                throw new SQLException("La création du chantier a échoué, aucune ligne ajoutée.");
+                throw new DatabaseException("La création du chantier a échoué, aucune ligne ajoutée.");
             }
 
             try (ResultSet generatedKeys = statement.getGeneratedKeys()) {
@@ -66,13 +69,15 @@ public class ChantierDAO {
                     chantier.setIdChantier(id);
                     return id;
                 } else {
-                    throw new SQLException("La création du chantier a échoué, aucun ID généré.");
+                    throw new DatabaseException("La création du chantier a échoué, aucun ID généré.");
                 }
             }
         }
+        });
     }
 
-    public boolean modifier(Chantier chantier) throws SQLException {
+    public boolean modifier(Chantier chantier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = "UPDATE chantier SET nom = ?, client = ?, adresse = ?, budget_previsionnel = ?, "
                    + "etat = ?, date_debut = ?, date_fin_prevue = ?, id_chef = ?, id_conducteur = ? "
                    + "WHERE id_chantier = ?";
@@ -114,9 +119,11 @@ public class ChantierDAO {
 
             return statement.executeUpdate() > 0;
         }
+        });
     }
 
-    public boolean supprimer(int idChantier) throws SQLException {
+    public boolean supprimer(int idChantier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = "DELETE FROM chantier WHERE id_chantier = ?";
 
         try (Connection connection = DatabaseConnection.getInstance().getConnection();
@@ -125,9 +132,11 @@ public class ChantierDAO {
             statement.setInt(1, idChantier);
             return statement.executeUpdate() > 0;
         }
+        });
     }
 
-    public Chantier trouverParId(int idChantier) throws SQLException {
+    public Chantier trouverParId(int idChantier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = "SELECT * FROM chantier WHERE id_chantier = ?";
 
         try (Connection connection = DatabaseConnection.getInstance().getConnection();
@@ -142,9 +151,11 @@ public class ChantierDAO {
             }
         }
         return null;
+        });
     }
 
-    public List<Chantier> listerTous() throws SQLException {
+    public List<Chantier> listerTous() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = "SELECT * FROM chantier ORDER BY id_chantier DESC";
         List<Chantier> chantiers = new ArrayList<>();
         Map<Integer, Integer> avancements = new HashMap<>();
@@ -177,6 +188,7 @@ public class ChantierDAO {
             chantier.setAvancement(avancements.getOrDefault(chantier.getIdChantier(), 0));
         }
         return chantiers;
+        });
     }
     private Chantier mapResultSet(ResultSet rs) throws SQLException {
         Date sqlDateDebut = rs.getDate("date_debut");

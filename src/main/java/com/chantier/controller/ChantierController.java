@@ -2,6 +2,7 @@ package com.chantier.controller;
 
 import com.chantier.dao.ChantierDAO;
 import com.chantier.model.Chantier;
+import com.chantier.util.DatabaseException;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
@@ -24,7 +25,6 @@ import javafx.geometry.Pos;
 import javafx.scene.control.TextField;
 
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -224,7 +224,7 @@ public class ChantierController {
         try {
             chantiers.setAll(chantierDAO.listerTous());
             applyFilter();
-        } catch (SQLException e) {
+        } catch (DatabaseException e) {
             setFeedback("Erreur chargement chantiers : " + e.getMessage(), false);
         }
     }
@@ -285,7 +285,7 @@ public class ChantierController {
                     setFeedback("Aucune modification effectuée.", false);
                 }
             }
-        } catch (SQLException e) {
+        } catch (DatabaseException e) {
             setFeedback("Erreur base de données : " + e.getMessage(), false);
         }
     }
@@ -315,7 +315,7 @@ public class ChantierController {
             } else {
                 setFeedback("Suppression impossible.", false);
             }
-        } catch (SQLException e) {
+        } catch (DatabaseException e) {
             setFeedback("Erreur suppression : " + e.getMessage(), false);
         }
     }

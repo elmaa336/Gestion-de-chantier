@@ -2,24 +2,132 @@ package com.chantier.dao;
 
 import com.chantier.model.Phase;
 import com.chantier.util.DatabaseConnection;
-import java.sql.*;
-import java.util.*;
+import com.chantier.util.DatabaseException;
+import com.chantier.util.SqlExceptionHandler;
 
-/** AccÃ¨s JDBC aux phases d'un chantier. */
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Types;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Accès JDBC aux phases d'un chantier. */
 public class PhaseDAO {
-    public List<Phase> listerParChantier(int idChantier) throws SQLException {
-        String sql="SELECT id_phase,id_chantier,nom,ordre,date_debut,date_fin_prevue,etat FROM phase WHERE id_chantier=? ORDER BY ordre,id_phase";
-        List<Phase> result=new ArrayList<>();
-        try(Connection c=DatabaseConnection.getInstance().getConnection();PreparedStatement s=c.prepareStatement(sql)){s.setInt(1,idChantier);try(ResultSet r=s.executeQuery()){while(r.next())result.add(map(r));}}
-        return result;
+
+    public List<Phase> listerParChantier(int idChantier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            String sql = "SELECT id_phase,id_chantier,nom,ordre,date_debut,date_fin_prevue,etat "
+                    + "FROM phase WHERE id_chantier=? ORDER BY ordre,id_phase";
+            List<Phase> result = new ArrayList<>();
+            try (Connection connection = DatabaseConnection.getInstance().getConnection();
+                 PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setInt(1, idChantier);
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    while (resultSet.next()) {
+                        result.add(map(resultSet));
+                    }
+                }
+            }
+            return result;
+        });
     }
-    public int compterParChantier(int idChantier)throws SQLException{try(Connection c=DatabaseConnection.getInstance().getConnection();PreparedStatement s=c.prepareStatement("SELECT COUNT(*) FROM phase WHERE id_chantier=?")){s.setInt(1,idChantier);try(ResultSet r=s.executeQuery()){r.next();return r.getInt(1);}}}
-    public void ajouter(Phase p)throws SQLException{String q="INSERT INTO phase(id_chantier,nom,ordre,date_debut,date_fin_prevue,etat) VALUES(?,?,?,?,?,?)";try(Connection c=DatabaseConnection.getInstance().getConnection();PreparedStatement s=c.prepareStatement(q,Statement.RETURN_GENERATED_KEYS)){bind(s,p);s.executeUpdate();try(ResultSet k=s.getGeneratedKeys()){if(k.next())p.setIdPhase(k.getInt(1));}}}
-    public boolean modifier(Phase p)throws SQLException{String q="UPDATE phase SET nom=?,ordre=?,date_debut=?,date_fin_prevue=?,etat=? WHERE id_phase=? AND id_chantier=?";try(Connection c=DatabaseConnection.getInstance().getConnection();PreparedStatement s=c.prepareStatement(q)){s.setString(1,p.getNom());s.setInt(2,p.getOrdre());date(s,3,p.getDateDebut());date(s,4,p.getDateFinPrevue());s.setString(5,p.getEtat());s.setInt(6,p.getIdPhase());s.setInt(7,p.getIdChantier());return s.executeUpdate()>0;}}
-    public int compterTaches(int idPhase)throws SQLException{try(Connection c=DatabaseConnection.getInstance().getConnection();PreparedStatement s=c.prepareStatement("SELECT COUNT(*) FROM tache WHERE id_phase=?")){s.setInt(1,idPhase);try(ResultSet r=s.executeQuery()){r.next();return r.getInt(1);}}}
-    public boolean supprimer(int idPhase)throws SQLException{try(Connection c=DatabaseConnection.getInstance().getConnection();PreparedStatement s=c.prepareStatement("DELETE FROM phase WHERE id_phase=?")){s.setInt(1,idPhase);return s.executeUpdate()>0;}}
-    private void bind(PreparedStatement s,Phase p)throws SQLException{s.setInt(1,p.getIdChantier());s.setString(2,p.getNom());s.setInt(3,p.getOrdre());date(s,4,p.getDateDebut());date(s,5,p.getDateFinPrevue());s.setString(6,p.getEtat());}
-    private void date(PreparedStatement s,int i,java.time.LocalDate d)throws SQLException{if(d==null)s.setNull(i,Types.DATE);else s.setDate(i,java.sql.Date.valueOf(d));}
-    private Phase map(ResultSet r)throws SQLException{java.sql.Date a=r.getDate("date_debut"),b=r.getDate("date_fin_prevue");return new Phase(r.getInt("id_phase"),r.getInt("id_chantier"),r.getString("nom"),r.getInt("ordre"),a==null?null:a.toLocalDate(),b==null?null:b.toLocalDate(),r.getString("etat"));}
+
+    public int compterParChantier(int idChantier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> compter("SELECT COUNT(*) FROM phase WHERE id_chantier=?", idChantier));
+    }
+
+    public void ajouter(Phase phase) throws DatabaseException {
+        SqlExceptionHandler.run(() -> {
+            String sql = "INSERT INTO phase(id_chantier,nom,ordre,date_debut,date_fin_prevue,etat) "
+                    + "VALUES(?,?,?,?,?,?)";
+            try (Connection connection = DatabaseConnection.getInstance().getConnection();
+                 PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                bind(statement, phase);
+                statement.executeUpdate();
+                try (ResultSet keys = statement.getGeneratedKeys()) {
+                    if (keys.next()) {
+                        phase.setIdPhase(keys.getInt(1));
+                    }
+                }
+            }
+        });
+    }
+
+    public boolean modifier(Phase phase) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            String sql = "UPDATE phase SET nom=?,ordre=?,date_debut=?,date_fin_prevue=?,etat=? "
+                    + "WHERE id_phase=? AND id_chantier=?";
+            try (Connection connection = DatabaseConnection.getInstance().getConnection();
+                 PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setString(1, phase.getNom());
+                statement.setInt(2, phase.getOrdre());
+                date(statement, 3, phase.getDateDebut());
+                date(statement, 4, phase.getDateFinPrevue());
+                statement.setString(5, phase.getEtat());
+                statement.setInt(6, phase.getIdPhase());
+                statement.setInt(7, phase.getIdChantier());
+                return statement.executeUpdate() > 0;
+            }
+        });
+    }
+
+    public int compterTaches(int idPhase) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> compter("SELECT COUNT(*) FROM tache WHERE id_phase=?", idPhase));
+    }
+
+    public boolean supprimer(int idPhase) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection();
+                 PreparedStatement statement = connection.prepareStatement("DELETE FROM phase WHERE id_phase=?")) {
+                statement.setInt(1, idPhase);
+                return statement.executeUpdate() > 0;
+            }
+        });
+    }
+
+    private int compter(String sql, int id) throws SQLException {
+        try (Connection connection = DatabaseConnection.getInstance().getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, id);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                resultSet.next();
+                return resultSet.getInt(1);
+            }
+        }
+    }
+
+    private void bind(PreparedStatement statement, Phase phase) throws SQLException {
+        statement.setInt(1, phase.getIdChantier());
+        statement.setString(2, phase.getNom());
+        statement.setInt(3, phase.getOrdre());
+        date(statement, 4, phase.getDateDebut());
+        date(statement, 5, phase.getDateFinPrevue());
+        statement.setString(6, phase.getEtat());
+    }
+
+    private void date(PreparedStatement statement, int index, LocalDate value) throws SQLException {
+        if (value == null) {
+            statement.setNull(index, Types.DATE);
+        } else {
+            statement.setDate(index, java.sql.Date.valueOf(value));
+        }
+    }
+
+    private Phase map(ResultSet resultSet) throws SQLException {
+        java.sql.Date startDate = resultSet.getDate("date_debut");
+        java.sql.Date endDate = resultSet.getDate("date_fin_prevue");
+        return new Phase(
+                resultSet.getInt("id_phase"),
+                resultSet.getInt("id_chantier"),
+                resultSet.getString("nom"),
+                resultSet.getInt("ordre"),
+                startDate == null ? null : startDate.toLocalDate(),
+                endDate == null ? null : endDate.toLocalDate(),
+                resultSet.getString("etat"));
+    }
 }
 

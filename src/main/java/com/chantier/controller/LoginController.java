@@ -3,6 +3,7 @@ package com.chantier.controller;
 import com.chantier.MainApp;
 import com.chantier.dao.UtilisateurDAO;
 import com.chantier.model.Utilisateur;
+import com.chantier.util.DatabaseException;
 import com.chantier.util.SessionManager;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -11,7 +12,6 @@ import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 
 import java.io.IOException;
-import java.sql.SQLException;
 
 /** Handles the login form and authenticated view transition. */
 public class LoginController {
@@ -83,8 +83,8 @@ public class LoginController {
 
             SessionManager.setUtilisateur(utilisateur);
             MainApp.showMainView();
-        } catch (SQLException e) {
-            showError("Connexion à la base de données impossible : " + e.getMessage());
+        } catch (DatabaseException e) {
+            showError(e.getMessage());
         } catch (IOException e) {
             SessionManager.clear();
             showError("Impossible d'ouvrir l'application : " + e.getMessage());

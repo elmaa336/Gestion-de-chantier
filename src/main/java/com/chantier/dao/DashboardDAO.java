@@ -3,6 +3,8 @@ package com.chantier.dao;
 import com.chantier.model.Chantier;
 import com.chantier.model.Ouvrier;
 import com.chantier.util.DatabaseConnection;
+import com.chantier.util.DatabaseException;
+import com.chantier.util.SqlExceptionHandler;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -16,7 +18,8 @@ import java.util.List;
 /** Read-only dashboard aggregates and attendance actions. */
 public class DashboardDAO {
 
-    public DashboardSnapshot charger() throws SQLException {
+    public DashboardSnapshot charger() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         List<ProjectSummary> projects = chargerChantiers();
         long activeProjects = compterChantiersActifs();
         int assignedWorkers = compterOuvriersAffectes();
@@ -35,9 +38,11 @@ public class DashboardDAO {
                 lowStock,
                 chargerDepensesParCategorie()
         );
+        });
     }
 
-    public List<Ouvrier> listerOuvriersAffectes(int idChantier) throws SQLException {
+    public List<Ouvrier> listerOuvriersAffectes(int idChantier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = """
                 SELECT DISTINCT o.id_ouvrier, o.nom, o.prenom, o.cin, o.telephone,
                        o.salaire_jour, o.id_qualification, o.actif
@@ -64,10 +69,12 @@ public class DashboardDAO {
             }
         }
         return workers;
+        });
     }
 
     public void enregistrerPointage(int idOuvrier, int idChantier, int idUtilisateur,
-                                    String statut, BigDecimal heures) throws SQLException {
+                                    String statut, BigDecimal heures) throws DatabaseException {
+        SqlExceptionHandler.run(() -> {
         String updateSql = """
                 UPDATE pointage
                 SET statut = ?, heures = ?, id_user = ?
@@ -97,6 +104,7 @@ public class DashboardDAO {
                 insert.executeUpdate();
             }
         }
+        });
     }
 
     private List<ProjectSummary> chargerChantiers() throws SQLException {

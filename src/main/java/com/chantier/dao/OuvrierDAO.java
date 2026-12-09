@@ -1,7 +1,10 @@
 package com.chantier.dao;
 
 import com.chantier.model.Ouvrier;
+import com.chantier.model.Qualification;
 import com.chantier.util.DatabaseConnection;
+import com.chantier.util.DatabaseException;
+import com.chantier.util.SqlExceptionHandler;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -12,14 +15,57 @@ import java.util.List;
 
 public class OuvrierDAO {
     /** Lister les ouvriers disponibles pour les autres modules de l'application. */
-    public List<Ouvrier> afficherTous() throws SQLException {
-        try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
-            return afficherTous(connection);
-        }
+    public List<Ouvrier> afficherTous() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return afficherTous(connection);
+            }
+        });
+    }
+
+    public List<Qualification> listerQualifications() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            List<Qualification> qualifications = new ArrayList<>();
+            String sql = "SELECT id_qualification, libelle FROM qualification ORDER BY libelle";
+            try (Connection connection = DatabaseConnection.getInstance().getConnection();
+                 PreparedStatement statement = connection.prepareStatement(sql);
+                 ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    qualifications.add(new Qualification(
+                            resultSet.getInt("id_qualification"),
+                            resultSet.getString("libelle")));
+                }
+            }
+            return qualifications;
+        });
+    }
+
+    public boolean ajouter(Ouvrier ouvrier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return ajouter(connection, ouvrier);
+            }
+        });
+    }
+
+    public boolean modifier(Ouvrier ouvrier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return modifier(connection, ouvrier);
+            }
+        });
+    }
+
+    public boolean supprimer(int idOuvrier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return supprimer(connection, idOuvrier);
+            }
+        });
     }
 
     // Ajouter un ouvrier
-    public boolean ajouter(Connection connection, Ouvrier ouvrier)
+    boolean ajouter(Connection connection, Ouvrier ouvrier)
             throws SQLException {
 
         String sql = """
@@ -44,7 +90,7 @@ public class OuvrierDAO {
     }
 
     // Afficher tous les ouvriers
-    public List<Ouvrier> afficherTous(Connection connection)
+    List<Ouvrier> afficherTous(Connection connection)
             throws SQLException {
 
         List<Ouvrier> ouvriers = new ArrayList<>();
@@ -79,7 +125,7 @@ public class OuvrierDAO {
     }
 
     // Modifier un ouvrier
-    public boolean modifier(Connection connection, Ouvrier ouvrier)
+    boolean modifier(Connection connection, Ouvrier ouvrier)
             throws SQLException {
 
         String sql = """
@@ -105,7 +151,7 @@ public class OuvrierDAO {
     }
 
     // Supprimer un ouvrier
-    public boolean supprimer(Connection connection, int idOuvrier)
+    boolean supprimer(Connection connection, int idOuvrier)
             throws SQLException {
 
         String sql = """
@@ -122,7 +168,7 @@ public class OuvrierDAO {
     }
 
     // Rechercher un ouvrier par CIN
-    public Ouvrier rechercherParCIN(Connection connection, String cin)
+    Ouvrier rechercherParCIN(Connection connection, String cin)
             throws SQLException {
 
         String sql = """

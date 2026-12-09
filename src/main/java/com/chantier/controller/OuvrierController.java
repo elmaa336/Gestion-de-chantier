@@ -4,6 +4,7 @@ package com.chantier.controller;
 import com.chantier.dao.OuvrierDAO;
 import com.chantier.model.Ouvrier;
 import com.chantier.model.Qualification;
+import com.chantier.util.DatabaseException;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -11,11 +12,6 @@ import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 
 public class OuvrierController {
 
@@ -46,16 +42,6 @@ public class OuvrierController {
 
     private final ObservableList<Qualification> listeQualifications =
             FXCollections.observableArrayList();
-
-    // Connexion MySQL
-    // A adapter avec DBConnection du membre 1
-    private Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(
-                "jdbc:mysql://localhost:3306/gestion_de_chantier",
-                "root",
-                "abdellah"
-        );
-    }
 
     @FXML
     public void initialize() {
@@ -98,26 +84,11 @@ public class OuvrierController {
     // Charger les qualifications
     private void chargerQualifications() {
 
-        String sql = "SELECT id_qualification, libelle FROM qualification";
-
         listeQualifications.clear();
-
-        try (Connection connection = getConnection();
-             PreparedStatement ps = connection.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-
-            while (rs.next()) {
-                listeQualifications.add(
-                        new Qualification(
-                                rs.getInt("id_qualification"),
-                                rs.getString("libelle")
-                        )
-                );
-            }
-
+        try {
+            listeQualifications.setAll(ouvrierDAO.listerQualifications());
             qualificationCombo.setItems(listeQualifications);
-
-        } catch (SQLException e) {
+        } catch (DatabaseException e) {
             afficherErreur("Erreur de chargement des qualifications", e);
         }
     }
@@ -128,12 +99,12 @@ public class OuvrierController {
 
         listeOuvriers.clear();
 
-        try (Connection connection = getConnection()) {
+        try {
             listeOuvriers.addAll(
-                    ouvrierDAO.afficherTous(connection)
+                    ouvrierDAO.afficherTous()
             );
 
-        } catch (SQLException e) {
+        } catch (DatabaseException e) {
             afficherErreur("Erreur de chargement des ouvriers", e);
         }
     }
@@ -160,15 +131,14 @@ public class OuvrierController {
                 actifCheck.isSelected()
         );
 
-        try (Connection connection = getConnection()) {
-
-            if (ouvrierDAO.ajouter(connection, ouvrier)) {
+        try {
+            if (ouvrierDAO.ajouter(ouvrier)) {
                 afficherMessage("Ouvrier ajoutÃ© avec succÃ¨s.");
                 viderChamps();
                 afficherOuvriers();
             }
 
-        } catch (SQLException e) {
+        } catch (DatabaseException e) {
             afficherErreur("Erreur lors de l'ajout", e);
         }
     }
@@ -202,15 +172,14 @@ public class OuvrierController {
                 qualification.getIdQualification());
         selection.setActif(actifCheck.isSelected());
 
-        try (Connection connection = getConnection()) {
-
-            if (ouvrierDAO.modifier(connection, selection)) {
+        try {
+            if (ouvrierDAO.modifier(selection)) {
                 afficherMessage("Ouvrier modifiÃ© avec succÃ¨s.");
                 viderChamps();
                 afficherOuvriers();
             }
 
-        } catch (SQLException e) {
+        } catch (DatabaseException e) {
             afficherErreur("Erreur lors de la modification", e);
         }
     }
@@ -235,17 +204,15 @@ public class OuvrierController {
         if (confirmation.showAndWait().orElse(ButtonType.CANCEL)
                 == ButtonType.OK) {
 
-            try (Connection connection = getConnection()) {
-
-                if (ouvrierDAO.supprimer(
-                        connection, selection.getIdOuvrier())) {
+            try {
+                if (ouvrierDAO.supprimer(selection.getIdOuvrier())) {
 
                     afficherMessage("Ouvrier supprimÃ©.");
                     viderChamps();
                     afficherOuvriers();
                 }
 
-            } catch (SQLException e) {
+            } catch (DatabaseException e) {
                 afficherErreur("Erreur lors de la suppression", e);
             }
         }

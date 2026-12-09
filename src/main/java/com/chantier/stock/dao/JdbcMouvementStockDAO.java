@@ -1,6 +1,8 @@
 package com.chantier.stock.dao;
 import com.chantier.stock.model.*;
 import com.chantier.stock.util.ConnexionMySQL;
+import com.chantier.util.DatabaseException;
+import com.chantier.util.SqlExceptionHandler;
 import java.sql.*;
 import java.util.*;
 public class JdbcMouvementStockDAO {
@@ -14,7 +16,8 @@ public class JdbcMouvementStockDAO {
             ps.executeUpdate();
         }
     }
-    public List<MouvementStock> listerParMateriau(int id) throws SQLException {
+    public List<MouvementStock> listerParMateriau(int id) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         var result=new ArrayList<MouvementStock>();
         String sql="SELECT * FROM mouvement_stock WHERE id_materiau=? ORDER BY date_mouvement DESC,id_mouvement DESC";
         try(var c=ConnexionMySQL.ouvrir();var ps=c.prepareStatement(sql)){
@@ -29,5 +32,6 @@ public class JdbcMouvementStockDAO {
             }
         }
         return result;
+        });
     }
 }

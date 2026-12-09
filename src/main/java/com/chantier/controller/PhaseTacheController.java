@@ -9,6 +9,7 @@ import com.chantier.model.Ouvrier;
 import com.chantier.model.Phase;
 import com.chantier.model.Tache;
 import com.chantier.model.TacheHistorique;
+import com.chantier.util.DatabaseException;
 import com.chantier.util.SessionManager;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
@@ -39,7 +40,6 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -266,7 +266,7 @@ public final class PhaseTacheController {
     private void chargerOuvriers() {
         try {
             ouvriers.setAll(ouvrierDAO.afficherTous());
-        } catch (SQLException exception) {
+        } catch (DatabaseException exception) {
             alerte("Chargement des ouvriers impossible : " + exception.getMessage());
         }
     }
@@ -355,7 +355,7 @@ public final class PhaseTacheController {
             phaseTable.getSelectionModel().select(phaseSelectionnee);
             chargerTaches();
             calculerProgression();
-        } catch (SQLException exception) {
+        } catch (DatabaseException exception) {
             alerte("Chargement impossible : " + exception.getMessage());
         }
     }
@@ -369,7 +369,7 @@ public final class PhaseTacheController {
                 phaseSelectionnee.getTaches().addAll(taches);
             }
             calculerProgression();
-        } catch (SQLException exception) {
+        } catch (DatabaseException exception) {
             alerte("Chargement des tâches impossible : " + exception.getMessage());
         }
     }
@@ -404,7 +404,7 @@ public final class PhaseTacheController {
                                 "A faire"
                         ));
                         charger();
-                    } catch (SQLException exception) {
+                    } catch (DatabaseException exception) {
                         alerte("Création impossible : " + exception.getMessage());
                     }
                 });
@@ -431,7 +431,7 @@ public final class PhaseTacheController {
                 phaseSelectionnee = null;
                 charger();
             }
-        } catch (SQLException exception) {
+        } catch (DatabaseException exception) {
             alerte("Suppression impossible : " + exception.getMessage());
         }
     }
@@ -518,7 +518,7 @@ public final class PhaseTacheController {
                     .filter(element -> element.getIdTache() == idTacheEnregistree)
                     .findFirst()
                     .ifPresent(tacheTable.getSelectionModel()::select);
-        } catch (SQLException exception) {
+        } catch (DatabaseException exception) {
             alerte("Enregistrement impossible : " + exception.getMessage());
         }
     }
@@ -540,7 +540,7 @@ public final class PhaseTacheController {
                 tacheDAO.supprimer(tache.getIdTache());
                 viderFormulaire();
                 chargerTaches();
-            } catch (SQLException exception) {
+            } catch (DatabaseException exception) {
                 alerte("Suppression impossible : " + exception.getMessage());
             }
         }
@@ -555,7 +555,7 @@ public final class PhaseTacheController {
         try {
             historique.setAll(historiqueDAO.listerParTache(tacheSelectionnee.getIdTache()));
             historiqueList.setItems(historique);
-        } catch (SQLException exception) {
+        } catch (DatabaseException exception) {
             historiqueList.getItems().clear();
             alerte("Historique indisponible : " + exception.getMessage());
         }
