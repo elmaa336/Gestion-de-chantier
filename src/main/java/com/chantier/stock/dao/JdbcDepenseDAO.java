@@ -1,7 +1,6 @@
 package com.chantier.stock.dao;
 import com.chantier.stock.model.*;
 import com.chantier.stock.util.ConnexionMySQL;
-import java.math.BigDecimal;
 import java.sql.*;
 import java.util.*;
 public class JdbcDepenseDAO {

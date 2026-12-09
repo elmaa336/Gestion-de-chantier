@@ -4,7 +4,6 @@ import com.chantier.stock.controller.MaterielController;
 import com.chantier.stock.model.Materiel;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
-import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import java.util.List;
@@ -36,9 +35,9 @@ public class MaterielView extends VBox {
                 setGraphic(badge);setText(null);
             }
         });
-        tableau.getColumns().addAll(col("ID",m->""+m.id()),col("Nom",Materiel::nom),
-            col("Référence",Materiel::reference),col("État",Materiel::etat),etat);
-        tableau.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        tableau.getColumns().addAll(List.of(col("ID",m->""+m.id()),col("Nom",Materiel::nom),
+            col("Référence",Materiel::reference),col("État",Materiel::etat),etat));
+        tableau.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         tableau.getStyleClass().add("data-table");
         tableau.setMinHeight(390);
 

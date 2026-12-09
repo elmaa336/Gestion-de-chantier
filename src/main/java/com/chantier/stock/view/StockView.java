@@ -52,12 +52,12 @@ public class StockView extends VBox {
                 setGraphic(badge); setText(null);
             }
         });
-        tableau.getColumns().addAll(colonne("ID",m->""+m.id()),
+        tableau.getColumns().addAll(List.of(colonne("ID",m->""+m.id()),
             colonne("Matériau",Materiau::nom),colonne("Unité",Materiau::unite),
             colonne("Stock",m->m.quantiteStock().toPlainString()),
             colonne("Seuil",m->m.seuilMinimum().toPlainString()),
-            colonne("Prix",m->m.prixUnitaire().toPlainString()),etat);
-        tableau.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+            colonne("Prix",m->m.prixUnitaire().toPlainString()),etat));
+        tableau.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         tableau.getStyleClass().add("data-table");
         tableau.setPlaceholder(Ui.sousTitre("Aucun matériau — cliquez sur « Ajouter »."));
         tableau.setMinHeight(350);

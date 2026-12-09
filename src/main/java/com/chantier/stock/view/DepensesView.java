@@ -10,6 +10,7 @@ import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.function.Function;
 
 public class DepensesView extends VBox {
@@ -35,10 +36,10 @@ public class DepensesView extends VBox {
         indicateurs.getChildren().forEach(n->HBox.setHgrow(n,Priority.ALWAYS));
         etatBudget.getStyleClass().addAll("status-pill","status-inactive");
 
-        tableau.getColumns().addAll(col("ID",d->""+d.id()),col("Date",d->d.date().toString()),
+        tableau.getColumns().addAll(List.of(col("ID",d->""+d.id()),col("Date",d->d.date().toString()),
             col("Catégorie",d->""+d.idCategorie()),col("Libellé",Depense::libelle),
-            col("Montant (DH)",d->d.montant().toPlainString()));
-        tableau.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+            col("Montant (DH)",d->d.montant().toPlainString())));
+        tableau.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         tableau.getStyleClass().add("data-table");
         tableau.setMinHeight(400);
 
