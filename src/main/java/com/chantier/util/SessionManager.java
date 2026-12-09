@@ -2,25 +2,20 @@ package com.chantier.util;
 
 import com.chantier.model.Utilisateur;
 
-/** Holds the utilisateur authenticated in the current application session. */
+/** Compatibility facade for modules that still use the original session API. */
 public final class SessionManager {
-    private static Utilisateur utilisateur;
-
     private SessionManager() {
     }
 
     public static synchronized Utilisateur getUtilisateur() {
-        return utilisateur;
+        return UserSession.getInstance().getUtilisateur();
     }
 
     public static synchronized void setUtilisateur(Utilisateur authenticatedUtilisateur) {
-        if (authenticatedUtilisateur == null) {
-            throw new IllegalArgumentException("Authenticated utilisateur cannot be null.");
-        }
-        utilisateur = authenticatedUtilisateur;
+        UserSession.getInstance().setUtilisateur(authenticatedUtilisateur);
     }
 
     public static synchronized void clear() {
-        utilisateur = null;
+        UserSession.getInstance().clear();
     }
 }

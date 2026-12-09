@@ -3,6 +3,7 @@ package com.chantier.stock.service;
 import com.chantier.stock.dao.JdbcMaterielDAO;
 import com.chantier.stock.model.Materiel;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -35,6 +36,7 @@ public class MaterielService {
     }
 
     public void supprimer(int id) throws DatabaseException {
+        UserSession.getInstance().requireAdmin();
         requirePositive(id, "L'identifiant du matériel doit être positif.");
         materielDAO.supprimer(id);
     }

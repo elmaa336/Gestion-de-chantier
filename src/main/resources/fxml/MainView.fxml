@@ -97,8 +97,8 @@
                          scaleX="0.82" scaleY="0.82"/>
             </graphic>
             </Button>
-            <Label text="ADMINISTRATION" styleClass="sidebar-section-label"/>
-            <Button text="Utilisateurs"
+            <Label fx:id="administrationSectionLabel" text="ADMINISTRATION" styleClass="sidebar-section-label"/>
+            <Button fx:id="userNavigationButton" text="Utilisateurs"
                     onAction="#handleNavigation"
                     styleClass="nav-item"
                 userData="users">

@@ -3,6 +3,7 @@ package com.chantier.service;
 import com.chantier.dao.DepenseDAO;
 import com.chantier.model.Depense;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -41,6 +42,7 @@ public class DepenseService {
     }
 
     public boolean supprimer(int idDepense) throws DatabaseException {
+        UserSession.getInstance().requireAdmin();
         requirePositive(idDepense, "L'identifiant de la dépense doit être positif.");
         return depenseDAO.supprimer(idDepense);
     }

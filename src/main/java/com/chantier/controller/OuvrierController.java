@@ -5,6 +5,7 @@ import com.chantier.model.Ouvrier;
 import com.chantier.model.Qualification;
 import com.chantier.service.OuvrierService;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -25,6 +26,7 @@ public class OuvrierController {
     @FXML private CheckBox actifCheck;
 
     @FXML private TableView<Ouvrier> ouvrierTable;
+    @FXML private Button deleteButton;
 
     @FXML private TableColumn<Ouvrier, Integer> idColumn;
     @FXML private TableColumn<Ouvrier, String> nomColumn;
@@ -45,6 +47,9 @@ public class OuvrierController {
 
     @FXML
     public void initialize() {
+        boolean admin = UserSession.getInstance().isAdmin();
+        deleteButton.setVisible(admin);
+        deleteButton.setManaged(admin);
 
         idColumn.setCellValueFactory(
                 new PropertyValueFactory<>("idOuvrier"));
@@ -212,7 +217,7 @@ public class OuvrierController {
                     afficherOuvriers();
                 }
 
-            } catch (DatabaseException e) {
+            } catch (DatabaseException | SecurityException e) {
                 afficherErreur("Erreur lors de la suppression", e);
             }
         }

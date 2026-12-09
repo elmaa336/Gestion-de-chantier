@@ -53,7 +53,7 @@
                     styleClass="btn-primary"/>
             <Button text="Modifier" onAction="#modifier"
                     styleClass="btn-secondary"/>
-            <Button text="Supprimer" onAction="#supprimer"
+            <Button fx:id="deleteButton" text="Supprimer" onAction="#supprimer"
                     styleClass="btn-danger-ghost"/>
             <Button text="Vider" onAction="#effacer"
                     styleClass="btn-secondary"/>

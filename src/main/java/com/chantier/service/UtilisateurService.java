@@ -3,6 +3,7 @@ package com.chantier.service;
 import com.chantier.dao.UtilisateurDAO;
 import com.chantier.model.Utilisateur;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
 
 import java.util.List;
 import java.util.Map;
@@ -26,15 +27,18 @@ public class UtilisateurService {
     }
 
     public Utilisateur trouverParId(int id) throws DatabaseException {
+        requireAdmin();
         requirePositive(id, "L'identifiant de l'utilisateur doit être positif.");
         return utilisateurDAO.trouverParId(id);
     }
 
     public List<Utilisateur> listerTous() throws DatabaseException {
+        requireAdmin();
         return utilisateurDAO.listerTous();
     }
 
     public Map<Integer, String> listerRoles() throws DatabaseException {
+        requireAdmin();
         return utilisateurDAO.listerRoles();
     }
 
@@ -44,18 +48,35 @@ public class UtilisateurService {
     }
 
     public void ajouter(Utilisateur utilisateur) throws DatabaseException {
+        requireAdmin();
         valider(utilisateur, false);
         utilisateurDAO.ajouter(utilisateur);
     }
 
     public boolean modifier(Utilisateur utilisateur) throws DatabaseException {
+        requireAdmin();
         valider(utilisateur, true);
+        Utilisateur connected = UserSession.getInstance().getUtilisateur();
+        if (connected != null
+                && connected.getIdUser() == utilisateur.getIdUser()
+                && (connected.getIdRole() != utilisateur.getIdRole() || !utilisateur.isActif())) {
+            throw new SecurityException("Vous ne pouvez pas désactiver ou changer le rôle de votre propre compte.");
+        }
         return utilisateurDAO.modifier(utilisateur);
     }
 
     public boolean supprimer(int id) throws DatabaseException {
+        requireAdmin();
         requirePositive(id, "L'identifiant de l'utilisateur doit être positif.");
+        Utilisateur connected = UserSession.getInstance().getUtilisateur();
+        if (connected != null && connected.getIdUser() == id) {
+            throw new SecurityException("Vous ne pouvez pas supprimer votre propre compte pendant la session.");
+        }
         return utilisateurDAO.supprimer(id);
+    }
+
+    private void requireAdmin() {
+        UserSession.getInstance().requireAdmin();
     }
 
     private void valider(Utilisateur utilisateur, boolean modification) {

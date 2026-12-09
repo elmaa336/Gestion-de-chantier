@@ -7,7 +7,7 @@ import com.chantier.model.Utilisateur;
 import com.chantier.service.DashboardService;
 import com.chantier.service.UtilisateurService;
 import com.chantier.util.DatabaseException;
-import com.chantier.util.SessionManager;
+import com.chantier.util.UserSession;
 import com.chantier.stock.view.StockView;
 import com.chantier.stock.view.MaterielView;
 import com.chantier.stock.view.DepensesView;
@@ -95,6 +95,12 @@ public class MainController {
     private VBox sidebarNav;
 
     @FXML
+    private Label administrationSectionLabel;
+
+    @FXML
+    private Button userNavigationButton;
+
+    @FXML
     private StackPane contentArea;
 
     private final UtilisateurService utilisateurService = new UtilisateurService();
@@ -127,7 +133,11 @@ public class MainController {
     @FXML
     private void initialize() {
 
-        sessionUtilisateur = SessionManager.getUtilisateur();
+        UserSession userSession = UserSession.getInstance();
+        sessionUtilisateur = userSession.getUtilisateur();
+        sessionRole = userSession.getRoleName() == null
+                ? "Rôle inconnu"
+                : userSession.getRoleName();
 
         if (sessionUtilisateur == null) {
             userInfoLabel.setText("Session non authentifiée");
@@ -136,31 +146,14 @@ public class MainController {
             userAvatarLabel.setText("?");
             sidebarAvatarLabel.setText("?");
         } else {
-            try {
-                sessionRole = findRoleName(
-                        sessionUtilisateur.getIdRole()
-                );
-            } catch (DatabaseException e) {
-                sessionRole = "Rôle indisponible";
-                userInfoLabel.setText(
-                        sessionUtilisateur.getNom()
-                                + " · Rôle indisponible : "
-                                + e.getMessage()
-                );
-            }
-
-            if (!"Rôle indisponible".equals(sessionRole)) {
-                userInfoLabel.setText(
-                        sessionUtilisateur.getNom()
-                                + " · " + sessionRole
-                );
-            }
+            userInfoLabel.setText(sessionUtilisateur.getNom() + " · " + sessionRole);
             sidebarProfileName.setText(sessionUtilisateur.getNom());
             sidebarProfileRole.setText(sessionRole);
             userAvatarLabel.setText(initialsFor(sessionUtilisateur.getNom()));
             sidebarAvatarLabel.setText(initialsFor(sessionUtilisateur.getNom()));
         }
 
+        applyRoleBasedNavigation();
         configureNavigationMotion();
         showDashboard();
     }
@@ -178,7 +171,7 @@ public class MainController {
     @FXML
     private void handleLogout() {
 
-        SessionManager.clear();
+        UserSession.getInstance().clear();
 
         try {
             MainApp.showLoginView();
@@ -207,6 +200,10 @@ public class MainController {
     }
 
     private void navigateTo(String route) {
+        if ("users".equals(route) && !UserSession.getInstance().isAdmin()) {
+            showInfo("Accès refusé", "La gestion des utilisateurs est réservée aux administrateurs.");
+            return;
+        }
 
         setActiveNavigation(route);
 
@@ -949,6 +946,10 @@ alert.setContentText(
     }
 
     private void showUtilisateurs() {
+        if (!UserSession.getInstance().isAdmin()) {
+            showInfo("Accès refusé", "La gestion des utilisateurs est réservée aux administrateurs.");
+            return;
+        }
 
         roleNames.clear();
 
@@ -987,10 +988,12 @@ alert.setContentText(
 
         } catch (DatabaseException e) {
 
-            showDatabaseError(
+            showUserError(
                     "Chargement des utilisateurs impossible",
-                    e
+                    e.getMessage()
             );
+        } catch (SecurityException | IllegalArgumentException e) {
+            showUserError("Chargement des utilisateurs impossible", e.getMessage());
         }
     }
 
@@ -1414,13 +1417,11 @@ alert.setContentText(
                 }
             }
 
-        } catch (DatabaseException e) {
-
-            showDatabaseError(
-                    creating
-                            ? "Création de l'utilisateur impossible"
+        } catch (DatabaseException | SecurityException | IllegalArgumentException e) {
+            showUserError(
+                    creating ? "Création de l'utilisateur impossible"
                             : "Modification de l'utilisateur impossible",
-                    e
+                    e.getMessage()
             );
         }
     }
@@ -1429,9 +1430,9 @@ alert.setContentText(
 
         if (selectedUtilisateur == null) {
 
-            setFormFeedback(
-                    "Sélectionnez un utilisateur à supprimer.",
-                    false
+            showUserError(
+                    "Suppression impossible",
+                    "Sélectionnez un utilisateur à supprimer."
             );
 
             return;
@@ -1482,12 +1483,8 @@ alert.setContentText(
                 );
             }
 
-        } catch (DatabaseException e) {
-
-            showDatabaseError(
-                    "Suppression de l'utilisateur impossible",
-                    e
-            );
+        } catch (DatabaseException | SecurityException | IllegalArgumentException e) {
+            showUserError("Suppression de l'utilisateur impossible", e.getMessage());
         }
     }
 
@@ -1498,9 +1495,9 @@ alert.setContentText(
                         || loginField.getText().isBlank()
         ) {
 
-            setFormFeedback(
-                    "Le nom et l'identifiant sont obligatoires.",
-                    false
+            showUserError(
+                    "Informations incomplètes",
+                    "Le nom et l'identifiant sont obligatoires."
             );
 
             return false;
@@ -1511,9 +1508,9 @@ alert.setContentText(
                         && passwordField.getText().isBlank()
         ) {
 
-            setFormFeedback(
-                    "Le mot de passe est obligatoire pour créer un compte.",
-                    false
+            showUserError(
+                    "Informations incomplètes",
+                    "Le mot de passe est obligatoire pour créer un compte."
             );
 
             return false;
@@ -1521,9 +1518,9 @@ alert.setContentText(
 
         if (roleBox.getValue() == null) {
 
-            setFormFeedback(
-                    "Veuillez sélectionner un rôle.",
-                    false
+            showUserError(
+                    "Rôle manquant",
+                    "Veuillez sélectionner un rôle."
             );
 
             return false;
@@ -1650,20 +1647,25 @@ alert.setContentText(
         }
     }
 
-    private String findRoleName(int idRole) throws DatabaseException {
-        return Optional.ofNullable(utilisateurService.nomRole(idRole))
-                .orElse("Rôle inconnu");
+    private void applyRoleBasedNavigation() {
+        boolean admin = UserSession.getInstance().isAdmin();
+        userNavigationButton.setVisible(admin);
+        userNavigationButton.setManaged(admin);
+        administrationSectionLabel.setVisible(admin);
+        administrationSectionLabel.setManaged(admin);
     }
 
-    private void showDatabaseError(
-            String action,
-            DatabaseException exception
-    ) {
-
-        setFormFeedback(
-                action + " : " + exception.getMessage(),
-                false
-        );
+    private void showUserError(String title, String message) {
+        String details = message == null || message.isBlank()
+                ? "Une erreur est survenue pendant la gestion des utilisateurs."
+                : message;
+        setFormFeedback(title + " : " + details, false);
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        applyWorkspaceDialogTheme(alert);
+        alert.setTitle("Gestion des utilisateurs");
+        alert.setHeaderText(title);
+        alert.setContentText(details);
+        alert.showAndWait();
     }
 
     private record RoleOption(int id, String name) {

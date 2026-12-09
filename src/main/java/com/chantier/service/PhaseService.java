@@ -3,6 +3,7 @@ package com.chantier.service;
 import com.chantier.dao.PhaseDAO;
 import com.chantier.model.Phase;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
 
 import java.util.List;
 import java.util.Objects;
@@ -44,6 +45,7 @@ public class PhaseService {
     }
 
     public boolean supprimer(int idPhase) throws DatabaseException {
+        UserSession.getInstance().requireAdmin();
         requirePositive(idPhase, "L'identifiant de la phase doit être positif.");
         return phaseDAO.supprimer(idPhase);
     }

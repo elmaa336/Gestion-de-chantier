@@ -5,6 +5,7 @@ import com.chantier.stock.model.Budget;
 import com.chantier.stock.model.Choix;
 import com.chantier.stock.model.Depense;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -51,6 +52,7 @@ public class DepenseService {
     }
 
     public void supprimer(int id) throws DatabaseException {
+        UserSession.getInstance().requireAdmin();
         requirePositive(id, "L'identifiant de la dépense doit être positif.");
         depenseDAO.supprimer(id);
     }

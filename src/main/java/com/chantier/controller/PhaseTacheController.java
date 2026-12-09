@@ -11,6 +11,7 @@ import com.chantier.service.TacheHistoriqueService;
 import com.chantier.service.TacheService;
 import com.chantier.util.DatabaseException;
 import com.chantier.util.SessionManager;
+import com.chantier.util.UserSession;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -115,6 +116,9 @@ public final class PhaseTacheController {
 
         Button ajouterPhase = new Button("Ajouter une phase");
         Button supprimerPhase = new Button("Supprimer la phase");
+        boolean admin = UserSession.getInstance().isAdmin();
+        supprimerPhase.setVisible(admin);
+        supprimerPhase.setManaged(admin);
         ajouterPhase.setOnAction(event -> ajouterPhase());
         supprimerPhase.setOnAction(event -> supprimerPhase());
 
@@ -149,6 +153,8 @@ public final class PhaseTacheController {
         Button enregistrer = new Button("Enregistrer la tâche");
         Button nouvelle = new Button("Nouvelle tâche");
         Button supprimer = new Button("Supprimer");
+        supprimer.setVisible(admin);
+        supprimer.setManaged(admin);
         enregistrer.setOnAction(event -> enregistrerTache());
         nouvelle.setOnAction(event -> viderFormulaire());
         supprimer.setOnAction(event -> supprimerTache());
@@ -431,7 +437,7 @@ public final class PhaseTacheController {
                 phaseSelectionnee = null;
                 charger();
             }
-        } catch (DatabaseException exception) {
+        } catch (DatabaseException | SecurityException exception) {
             alerte("Suppression impossible : " + exception.getMessage());
         }
     }
@@ -540,7 +546,7 @@ public final class PhaseTacheController {
                 tacheService.supprimer(tache.getIdTache());
                 viderFormulaire();
                 chargerTaches();
-            } catch (DatabaseException exception) {
+            } catch (DatabaseException | SecurityException exception) {
                 alerte("Suppression impossible : " + exception.getMessage());
             }
         }

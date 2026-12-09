@@ -4,6 +4,7 @@ import com.chantier.dao.OuvrierDAO;
 import com.chantier.model.Ouvrier;
 import com.chantier.model.Qualification;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
 
 import java.util.List;
 import java.util.Objects;
@@ -38,6 +39,7 @@ public class OuvrierService {
     }
 
     public boolean supprimer(int idOuvrier) throws DatabaseException {
+        UserSession.getInstance().requireAdmin();
         requirePositive(idOuvrier, "L'identifiant de l'ouvrier doit être positif.");
         return ouvrierDAO.supprimer(idOuvrier);
     }

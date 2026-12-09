@@ -3,6 +3,7 @@ package com.chantier.service;
 import com.chantier.dao.ChantierDAO;
 import com.chantier.model.Chantier;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
 
 import java.util.List;
 import java.util.Objects;
@@ -38,6 +39,7 @@ public class ChantierService {
     }
 
     public boolean supprimer(int idChantier) throws DatabaseException {
+        UserSession.getInstance().requireAdmin();
         requirePositive(idChantier, "L'identifiant du chantier doit être positif.");
         return chantierDAO.supprimer(idChantier);
     }

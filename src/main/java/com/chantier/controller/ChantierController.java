@@ -3,6 +3,7 @@ package com.chantier.controller;
 import com.chantier.model.Chantier;
 import com.chantier.service.ChantierService;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
@@ -81,6 +82,9 @@ public class ChantierController {
         };
         dateDebutPicker.setConverter(dateConverter);
         dateFinPicker.setConverter(dateConverter);
+        boolean admin = UserSession.getInstance().isAdmin();
+        deleteButton.setVisible(admin);
+        deleteButton.setManaged(admin);
         phaseTachesButton.setOnAction(event -> ouvrirPhasesTaches());
         setupTable();
         refreshChantiers();
@@ -315,7 +319,7 @@ public class ChantierController {
             } else {
                 setFeedback("Suppression impossible.", false);
             }
-        } catch (DatabaseException | IllegalArgumentException e) {
+        } catch (DatabaseException | IllegalArgumentException | SecurityException e) {
             setFeedback("Erreur suppression : " + e.getMessage(), false);
         }
     }

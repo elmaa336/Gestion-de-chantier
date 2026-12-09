@@ -2,6 +2,7 @@ package com.chantier.stock.view;
 
 import com.chantier.stock.controller.MaterielController;
 import com.chantier.stock.model.Materiel;
+import com.chantier.util.UserSession;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.scene.control.*;
@@ -44,6 +45,8 @@ public class MaterielView extends VBox {
         Button ajouter=new Button("+ Ajouter");Ui.button(ajouter,"btn-primary");
         Button modifier=new Button("Modifier");Ui.button(modifier,"btn-secondary");
         Button supprimer=new Button("Supprimer");Ui.button(supprimer,"btn-danger-ghost");
+        boolean admin=UserSession.getInstance().isAdmin();
+        supprimer.setVisible(admin);supprimer.setManaged(admin);
         Button attribuer=new Button("Affecter à un chantier");Ui.button(attribuer,"btn-secondary");
         Button liberer=new Button("Libérer");Ui.button(liberer,"btn-secondary");
         Button actualiser=new Button("Actualiser");Ui.button(actualiser,"btn-secondary");

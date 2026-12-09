@@ -3,6 +3,7 @@ package com.chantier.service;
 import com.chantier.stock.dao.JdbcMateriauDAO;
 import com.chantier.stock.model.Materiau;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -42,6 +43,7 @@ public class MateriauService {
     }
 
     public boolean supprimer(int id) throws DatabaseException {
+        UserSession.getInstance().requireAdmin();
         requirePositive(id);
         return materiauDAO.supprimer(id);
     }

@@ -3,6 +3,7 @@ package com.chantier.service;
 import com.chantier.dao.TacheDAO;
 import com.chantier.model.Tache;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
 
 import java.util.List;
 import java.util.Objects;
@@ -48,6 +49,7 @@ public class TacheService {
     }
 
     public boolean supprimer(int idTache) throws DatabaseException {
+        UserSession.getInstance().requireAdmin();
         requirePositive(idTache, "L'identifiant de la tâche doit être positif.");
         return tacheDAO.supprimer(idTache);
     }

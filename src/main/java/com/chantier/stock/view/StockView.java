@@ -2,6 +2,7 @@ package com.chantier.stock.view;
 
 import com.chantier.stock.controller.StockController;
 import com.chantier.util.SessionManager;
+import com.chantier.util.UserSession;
 import com.chantier.model.Utilisateur;
 import com.chantier.stock.model.*;
 import javafx.beans.property.SimpleStringProperty;
@@ -69,6 +70,8 @@ public class StockView extends VBox {
         Button ajouter=new Button("+ Ajouter"); Ui.button(ajouter,"btn-primary");
         Button modifier=new Button("Modifier"); Ui.button(modifier,"btn-secondary");
         Button supprimer=new Button("Supprimer"); Ui.button(supprimer,"btn-danger-ghost");
+        boolean admin=UserSession.getInstance().isAdmin();
+        supprimer.setVisible(admin);supprimer.setManaged(admin);
         Button actualiser=new Button("Actualiser"); Ui.button(actualiser,"btn-secondary");
         ajouter.setOnAction(e->formulaireMateriau(null));
         modifier.setOnAction(e->{var m=tableau.getSelectionModel().getSelectedItem();

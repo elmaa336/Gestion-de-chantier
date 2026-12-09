@@ -9,6 +9,7 @@ import javafx.scene.control.*;
 import com.chantier.model.Depense;
 import com.chantier.service.DepenseService;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,6 +24,7 @@ public class DepenseController {
     @FXML private DatePicker datePicker;
 
     @FXML private TableView<Depense> depenseTable;
+    @FXML private Button deleteButton;
     @FXML private TableColumn<Depense, Integer> idColumn;
     @FXML private TableColumn<Depense, String> libelleColumn;
     @FXML private TableColumn<Depense, BigDecimal> montantColumn;
@@ -32,6 +34,9 @@ public class DepenseController {
 
     @FXML
     public void initialize() {
+        boolean admin = UserSession.getInstance().isAdmin();
+        deleteButton.setVisible(admin);
+        deleteButton.setManaged(admin);
 
         idColumn.setCellValueFactory(
             data -> new ReadOnlyObjectWrapper<>(
@@ -261,7 +266,7 @@ public class DepenseController {
             } else {
                 afficherErreur("Suppression impossible.");
             }
-        } catch (DatabaseException exception) {
+        } catch (DatabaseException | SecurityException exception) {
             afficherErreur(exception.getMessage());
         }
     }

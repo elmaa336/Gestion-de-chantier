@@ -4,7 +4,7 @@ import com.chantier.MainApp;
 import com.chantier.model.Utilisateur;
 import com.chantier.service.UtilisateurService;
 import com.chantier.util.DatabaseException;
-import com.chantier.util.SessionManager;
+import com.chantier.util.UserSession;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -64,6 +64,7 @@ public class LoginController {
 
     @FXML
     private void handleLogin() {
+        UserSession.getInstance().clear();
         hideError();
         String login = usernameField.getText().trim();
         String password = passwordField.getText();
@@ -81,12 +82,17 @@ public class LoginController {
                 return;
             }
 
-            SessionManager.setUtilisateur(utilisateur);
+            String roleName = utilisateurService.nomRole(utilisateur.getIdRole());
+            if (roleName == null || roleName.isBlank()) {
+                showError("Le rôle associé à ce compte est introuvable.");
+                return;
+            }
+            UserSession.getInstance().setUtilisateur(utilisateur, roleName);
             MainApp.showMainView();
         } catch (DatabaseException e) {
             showError(e.getMessage());
         } catch (IOException e) {
-            SessionManager.clear();
+            UserSession.getInstance().clear();
             showError("Impossible d'ouvrir l'application : " + e.getMessage());
         }
     }
