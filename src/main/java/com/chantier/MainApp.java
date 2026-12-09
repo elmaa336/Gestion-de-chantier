@@ -29,13 +29,29 @@ public class MainApp extends Application {
         showView("/fxml/MainView.fxml");
     }
 
-    private static void showView(String resource) throws IOException {
-        if (primaryStage == null) {
-            throw new IllegalStateException("The application stage has not been initialized.");
-        }
-        Parent root = FXMLLoader.load(MainApp.class.getResource(resource));
-        primaryStage.setScene(new Scene(root, 1200, 780));
+   private static void showView(String resource) throws IOException {
+    if (primaryStage == null) {
+        throw new IllegalStateException(
+                "The application stage has not been initialized."
+        );
     }
+
+    var location = MainApp.class.getResource(resource);
+
+    if (location == null) {
+        throw new IOException("FXML introuvable : " + resource);
+    }
+
+    FXMLLoader loader = new FXMLLoader(location);
+
+    try {
+        Parent root = loader.load();
+        primaryStage.setScene(new Scene(root, 1200, 780));
+    } catch (IOException | RuntimeException e) {
+        e.printStackTrace();
+        throw e;
+    }
+}
 
     public static void main(String[] args) {
         launch(args);

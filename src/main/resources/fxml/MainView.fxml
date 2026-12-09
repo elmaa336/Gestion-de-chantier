@@ -9,23 +9,40 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.shape.SVGPath?>
 
-<BorderPane xmlns="http://javafx.com/javafx/25"
+<BorderPane xmlns="http://javafx.com/javafx/21"
             xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.chantier.controller.MainController"
             stylesheets="@../css/style.css"
             styleClass="app-shell">
+
     <top>
         <HBox styleClass="app-header">
-            <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="sidebar-brand">
+
+            <HBox alignment="CENTER_LEFT"
+                  spacing="12.0"
+                  styleClass="sidebar-brand">
+
                 <SVGPath styleClass="sidebar-brand-mark"
                          content="M 2 20 H 22 M 5 20 V 10 H 12 V 20 M 12 20 V 5 H 19 V 20 M 7 13 H 10 M 15 9 H 17 M 15 13 H 17"/>
-                <Label text="GESTION DE CHANTIER" styleClass="sidebar-brand-title"/>
+
+                <Label text="GESTION DE CHANTIER"
+                       styleClass="sidebar-brand-title"/>
             </HBox>
 
-            <HBox alignment="CENTER_LEFT" spacing="16.0" HBox.hgrow="ALWAYS" styleClass="top-bar">
-                <Label fx:id="pageBreadcrumbLabel" text="Tableau de bord" styleClass="breadcrumb-title"/>
+            <HBox alignment="CENTER_LEFT"
+                  spacing="16.0"
+                  HBox.hgrow="ALWAYS"
+                  styleClass="top-bar">
+
+                <Label fx:id="pageBreadcrumbLabel"
+                       text="Tableau de bord"
+                       styleClass="breadcrumb-title"/>
+
                 <Region HBox.hgrow="ALWAYS"/>
-                <Label fx:id="userInfoLabel" styleClass="user-chip"/>
+
+                <Label fx:id="userInfoLabel"
+                       styleClass="user-chip"/>
+
                 <Button text="Déconnexion"
                         onAction="#handleLogout"
                         styleClass="btn-secondary logout-button"/>
@@ -34,40 +51,72 @@
     </top>
 
     <left>
-        <VBox fx:id="sidebarNav" styleClass="sidebar">
-            <Label text="ESPACE DE TRAVAIL" styleClass="sidebar-section-label"/>
+        <VBox fx:id="sidebarNav"
+              styleClass="sidebar">
+
+            <Label text="ESPACE DE TRAVAIL"
+                   styleClass="sidebar-section-label"/>
+
             <Button text="Tableau de bord"
                     onAction="#handleNavigation"
                     maxWidth="Infinity"
                     styleClass="nav-item nav-item-active"
                     userData="dashboard"/>
+
             <Button text="Chantiers"
                     onAction="#handleNavigation"
                     maxWidth="Infinity"
                     styleClass="nav-item"
                     userData="chantiers"/>
+
             <Button text="Personnel &amp; Ouvriers"
                     onAction="#handleNavigation"
+                    maxWidth="Infinity"
                     styleClass="nav-item"
                     userData="ouvriers"/>
+
+            <!-- Nouveau bouton Gestion des Pointages -->
+            <Button text="Pointages"
+                    onAction="#handleNavigation"
+                    maxWidth="Infinity"
+                    styleClass="nav-item"
+                    userData="pointages"/>
+
+            <Button text="Statistiques"
+                    onAction="#handleNavigation"
+                    maxWidth="Infinity"
+                    styleClass="nav-item"
+                    userData="statistics"/>
+
             <Button text="Matériel &amp; Stocks"
                     onAction="#handleNavigation"
+                    maxWidth="Infinity"
                     styleClass="nav-item"
                     userData="materiaux"/>
+
             <Button text="Dépenses"
                     onAction="#handleNavigation"
+                    maxWidth="Infinity"
                     styleClass="nav-item"
                     userData="depenses"/>
-            <Label text="ADMINISTRATION" styleClass="sidebar-section-label"/>
+
+            <Label text="ADMINISTRATION"
+                   styleClass="sidebar-section-label"/>
+
             <Button text="Utilisateurs"
                     onAction="#handleNavigation"
+                    maxWidth="Infinity"
                     styleClass="nav-item"
                     userData="users"/>
+
             <Region VBox.vgrow="ALWAYS"/>
+
         </VBox>
     </left>
 
     <center>
-        <StackPane fx:id="contentArea" styleClass="content-area"/>
+        <StackPane fx:id="contentArea"
+                   styleClass="content-area"/>
     </center>
+
 </BorderPane>

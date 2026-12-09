@@ -152,6 +152,8 @@ public class MainController {
             case "users" -> showUtilisateurs();
             case "chantiers" -> showPlaceholder("Chantiers");
             case "ouvriers" -> showOuvriers();
+            case "pointages" -> showPointages();
+            case "statistics" -> showStatistics();
             case "materiaux" -> showPlaceholder("Matériel & Stocks");
             case "depenses" -> showPlaceholder("Dépenses");
             default -> showPlaceholder(route);
@@ -185,6 +187,57 @@ public class MainController {
         }
     }
 
+    // Gestion des pointages
+    private void showPointages() {
+
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource(
+                            "/com/chantier/view/fxml/PointageView.fxml"
+                    )
+            );
+
+            Parent view = loader.load();
+
+            contentArea.getChildren().setAll(view);
+
+        } catch (IOException | RuntimeException e) {
+
+            e.printStackTrace();
+
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Erreur");
+            alert.setHeaderText(
+                    "Impossible d'ouvrir Gestion des pointages"
+            );
+            alert.setContentText(e.getMessage());
+            alert.showAndWait();
+        }
+    }
+
+    private void showStatistics() {
+
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource(
+                            "/com/chantier/view/fxml/StatisticsView.fxml"
+                    )
+            );
+
+            Parent view = loader.load();
+
+            contentArea.getChildren().setAll(view);
+
+        } catch (IOException | RuntimeException e) {
+
+            e.printStackTrace();
+
+            showPlaceholder(
+                    "Erreur lors du chargement des statistiques"
+            );
+        }
+    }
+
     private void setActiveNavigation(String route) {
 
         for (Node node : sidebarNav.getChildren()) {
@@ -206,17 +259,24 @@ public class MainController {
             case "users" -> "Administration / Utilisateurs";
             case "chantiers" -> "Opérations / Chantiers";
             case "ouvriers" -> "Équipes / Personnel & Ouvriers";
+            case "pointages" -> "Équipes / Pointages";
             case "materiaux" -> "Ressources / Matériel & Stocks";
             case "depenses" -> "Finances / Dépenses";
+            case "statistics" -> "Analyse / Statistiques";
             default -> "Tableau de bord";
         };
     }
+
+    // =========================================================
+    // DASHBOARD
+    // =========================================================
 
     private void showDashboard() {
 
         VBox page = new VBox(24);
         page.getStyleClass().add("dashboard-page");
 
+        // En-tête du Dashboard
         VBox greeting = new VBox(8);
 
         Label title = new Label(
@@ -228,15 +288,16 @@ public class MainController {
         title.getStyleClass().add("page-title");
 
         Label subtitle = new Label(
-                "Connecté en tant que " + sessionRole
+                "Voici un aperçu de votre espace de gestion."
         );
 
         subtitle.getStyleClass().add("page-subtitle");
 
         greeting.getChildren().addAll(title, subtitle);
 
-        HBox summary = new HBox(16);
-        summary.getStyleClass().add("summary-row");
+        // Statistiques des utilisateurs
+        HBox metrics = new HBox(16);
+        metrics.getStyleClass().add("dashboard-metrics");
 
         String activeUsers = "—";
         String inactiveUsers = "—";
@@ -263,85 +324,147 @@ public class MainController {
         } catch (SQLException e) {
 
             loadError =
-                    "Chargement du nombre d'utilisateurs actifs impossible : "
+                    "Chargement des utilisateurs impossible : "
                             + e.getMessage();
         }
 
-        summary.getChildren().addAll(
-                summaryCard(
+        metrics.getChildren().addAll(
+                metricCard(
                         "Comptes actifs",
                         activeUsers,
                         "Autorisés à se connecter",
-                        "summary-primary"
+                        "metric-amber",
+                        "A"
                 ),
-                summaryCard(
+                metricCard(
                         "Comptes inactifs",
                         inactiveUsers,
                         "Accès désactivé",
-                        ""
+                        "metric-red",
+                        "I"
                 ),
-                summaryCard(
-                        "Tous les comptes",
+                metricCard(
+                        "Total utilisateurs",
                         totalUsers,
                         "Comptes enregistrés",
-                        ""
+                        "metric-blue",
+                        "U"
                 )
         );
 
-        VBox quickAccess = new VBox(8);
+        // Accès rapides
+        VBox quickActionsSection = new VBox(14);
 
-        Label quickAccessTitle = new Label("Accès rapides");
-        quickAccessTitle.getStyleClass().add("section-title");
+        Label quickTitle = new Label("Accès rapides");
+        quickTitle.getStyleClass().add("section-title");
 
-        quickAccess.getChildren().add(quickAccessTitle);
+        Label quickSubtitle = new Label(
+                "Accédez rapidement aux différents modules."
+        );
+        quickSubtitle.getStyleClass().add("page-subtitle");
 
-        HBox accessRowOne = new HBox(
-                8,
-                quickAccessRow(
+        quickActionsSection.getChildren().addAll(
+                quickTitle,
+                quickSubtitle
+        );
+
+        HBox quickActions = new HBox(14);
+        quickActions.getStyleClass().add("quick-actions-row");
+
+        quickActions.getChildren().addAll(
+                quickActionCard(
                         "Utilisateurs",
                         "Administration des comptes",
+                        "action-amber",
+                        "U",
                         "users"
                 ),
-                quickAccessRow(
-                        "Chantiers",
-                        "Module en attente d'intégration",
-                        "chantiers"
-                )
-        );
-
-        HBox accessRowTwo = new HBox(
-                8,
-                quickAccessRow(
+                quickActionCard(
                         "Personnel & Ouvriers",
                         "Gestion de la main-d'œuvre",
+                        "action-blue",
+                        "P",
                         "ouvriers"
                 ),
-                quickAccessRow(
-                        "Matériel & Stocks",
-                        "Module en attente d'intégration",
-                        "materiaux"
+                quickActionCard(
+                        "Pointages",
+                        "Suivi des présences",
+                        "action-green",
+                        "P",
+                        "pointages"
+                ),
+                quickActionCard(
+                        "Statistiques",
+                        "Visualisation des données",
+                        "action-purple",
+                        "S",
+                        "statistics"
                 )
         );
 
-        HBox accessRowThree = new HBox(
-                8,
-                quickAccessRow(
+        // Modules en attente
+        HBox pendingModules = new HBox(14);
+        pendingModules.getStyleClass().add("quick-actions-row");
+
+        pendingModules.getChildren().addAll(
+                quickActionCard(
+                        "Chantiers",
+                        "Module en attente d'intégration",
+                        "action-amber",
+                        "C",
+                        "chantiers"
+                ),
+                quickActionCard(
+                        "Matériel & Stocks",
+                        "Module en attente d'intégration",
+                        "action-blue",
+                        "M",
+                        "materiaux"
+                ),
+                quickActionCard(
                         "Dépenses",
                         "Module en attente d'intégration",
+                        "action-green",
+                        "D",
                         "depenses"
                 )
         );
 
-        quickAccess.getChildren().addAll(
-                accessRowOne,
-                accessRowTwo,
-                accessRowThree
+        quickActionsSection.getChildren().addAll(
+                quickActions,
+                pendingModules
+        );
+
+        // Panel d'information
+        VBox informationPanel = new VBox(12);
+        informationPanel.getStyleClass().addAll(
+                "dashboard-panel",
+                "projects-panel"
+        );
+
+        Label informationTitle = new Label("État des modules");
+        informationTitle.getStyleClass().add("section-title");
+
+        Label informationText = new Label(
+                "Les modules Personnel & Ouvriers, Pointages et "
+                        + "Statistiques sont accessibles. "
+                        + "Les autres modules seront disponibles "
+                        + "après leur intégration."
+        );
+
+        informationText.setWrapText(true);
+        informationText.getStyleClass().add("page-subtitle");
+
+        informationPanel.getChildren().addAll(
+                informationTitle,
+                informationText
         );
 
         page.getChildren().addAll(
                 greeting,
-                summary,
-                quickAccess
+                metrics,
+                quickActionsSection,
+                informationPanel
         );
 
         if (loadError != null) {
@@ -359,33 +482,44 @@ public class MainController {
         contentArea.getChildren().setAll(page);
     }
 
-    private VBox summaryCard(
+    // =========================================================
+    // DASHBOARD METRIC CARD
+    // =========================================================
+
+    private VBox metricCard(
             String title,
             String value,
-            String note,
-            String extraStyle
+            String description,
+            String colorStyle,
+            String iconText
     ) {
 
-        VBox card = new VBox(8);
-        card.getStyleClass().add("summary-card");
+        VBox card = new VBox(12);
+        card.getStyleClass().addAll(
+                "metric-card",
+                colorStyle
+        );
 
-        if (!extraStyle.isEmpty()) {
-            card.getStyleClass().add(extraStyle);
-        }
+        HBox top = new HBox(10);
+
+        Label icon = new Label(iconText);
+        icon.getStyleClass().add("metric-icon");
 
         Label heading = new Label(title);
-        heading.getStyleClass().add("summary-label");
+        heading.getStyleClass().add("metric-title");
 
-        Label metric = new Label(value);
-        metric.getStyleClass().add("summary-value");
+        top.getChildren().addAll(icon, heading);
 
-        Label description = new Label(note);
-        description.getStyleClass().add("summary-note");
+        Label number = new Label(value);
+        number.getStyleClass().add("metric-value");
+
+        Label note = new Label(description);
+        note.getStyleClass().add("metric-note");
 
         card.getChildren().addAll(
-                heading,
-                metric,
-                description
+                top,
+                number,
+                note
         );
 
         HBox.setHgrow(card, Priority.ALWAYS);
@@ -394,42 +528,66 @@ public class MainController {
         return card;
     }
 
-    private HBox quickAccessRow(
+    // =========================================================
+    // QUICK ACTION CARD
+    // =========================================================
+
+    private VBox quickActionCard(
             String title,
             String description,
+            String colorStyle,
+            String iconText,
             String route
     ) {
 
-        HBox row = new HBox(16);
-        row.getStyleClass().add("quick-access-row");
+        VBox card = new VBox(12);
+        card.getStyleClass().add("quick-action-card");
 
-        HBox.setHgrow(row, Priority.ALWAYS);
-        row.setMaxWidth(Double.MAX_VALUE);
+        HBox top = new HBox(12);
 
-        VBox copy = new VBox(4);
+        Label icon = new Label(iconText);
+        icon.getStyleClass().addAll(
+                "quick-action-icon",
+                colorStyle
+        );
+
+        VBox text = new VBox(5);
 
         Label name = new Label(title);
-        name.getStyleClass().add("quick-access-title");
+        name.getStyleClass().add("quick-action-title");
 
         Label note = new Label(description);
-        note.getStyleClass().add("quick-access-note");
+        note.getStyleClass().add("quick-action-note");
+        note.setWrapText(true);
 
-        copy.getChildren().addAll(name, note);
+        text.getChildren().addAll(name, note);
 
-        HBox.setHgrow(copy, Priority.ALWAYS);
+        HBox.setHgrow(text, Priority.ALWAYS);
+
+        top.getChildren().addAll(icon, text);
 
         Button openButton = new Button("Ouvrir");
         openButton.getStyleClass().add("btn-secondary");
-        openButton.getStyleClass().add("quick-access-open");
+        openButton.setMaxWidth(Double.MAX_VALUE);
 
         openButton.setOnAction(
                 event -> navigateTo(route)
         );
 
-        row.getChildren().addAll(copy, openButton);
+        card.getChildren().addAll(
+                top,
+                openButton
+        );
 
-        return row;
+        HBox.setHgrow(card, Priority.ALWAYS);
+        card.setMaxWidth(Double.MAX_VALUE);
+
+        return card;
     }
+
+    // =========================================================
+    // PLACEHOLDER
+    // =========================================================
 
     private void showPlaceholder(String module) {
 
@@ -449,6 +607,10 @@ public class MainController {
 
         contentArea.getChildren().setAll(page);
     }
+
+    // =========================================================
+    // GESTION DES UTILISATEURS
+    // =========================================================
 
     private void showUtilisateurs() {
 
