@@ -1,7 +1,7 @@
 package com.chantier.controller;
 
-import com.chantier.dao.ChantierDAO;
 import com.chantier.model.Chantier;
+import com.chantier.service.ChantierService;
 import com.chantier.util.DatabaseException;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -60,7 +60,7 @@ public class ChantierController {
     @FXML private Button deleteButton;
     @FXML private Label statusLabel;
 
-    private final ChantierDAO chantierDAO = new ChantierDAO();
+    private final ChantierService chantierService = new ChantierService();
     private final ObservableList<Chantier> chantiers = FXCollections.observableArrayList();
     private FilteredList<Chantier> filteredChantiers;
     private Chantier selectedChantier;
@@ -222,7 +222,7 @@ public class ChantierController {
 
     private void refreshChantiers() {
         try {
-            chantiers.setAll(chantierDAO.listerTous());
+            chantiers.setAll(chantierService.listerTous());
             applyFilter();
         } catch (DatabaseException e) {
             setFeedback("Erreur chargement chantiers : " + e.getMessage(), false);
@@ -271,13 +271,13 @@ public class ChantierController {
 
         try {
             if (creating) {
-                chantierDAO.ajouter(chantier);
+                chantierService.ajouter(chantier);
                 refreshChantiers();
                 handleClearForm();
                 setFeedback("Chantier ajouté avec succès.", true);
             } else {
                 chantier.setIdChantier(selectedChantier.getIdChantier());
-                if (chantierDAO.modifier(chantier)) {
+                if (chantierService.modifier(chantier)) {
                     refreshChantiers();
                     handleClearForm();
                     setFeedback("Chantier modifié avec succès.", true);
@@ -285,7 +285,7 @@ public class ChantierController {
                     setFeedback("Aucune modification effectuée.", false);
                 }
             }
-        } catch (DatabaseException e) {
+        } catch (DatabaseException | IllegalArgumentException e) {
             setFeedback("Erreur base de données : " + e.getMessage(), false);
         }
     }
@@ -308,14 +308,14 @@ public class ChantierController {
         }
 
         try {
-            if (chantierDAO.supprimer(selectedChantier.getIdChantier())) {
+            if (chantierService.supprimer(selectedChantier.getIdChantier())) {
                 refreshChantiers();
                 handleClearForm();
                 setFeedback("Chantier supprimé.", true);
             } else {
                 setFeedback("Suppression impossible.", false);
             }
-        } catch (DatabaseException e) {
+        } catch (DatabaseException | IllegalArgumentException e) {
             setFeedback("Erreur suppression : " + e.getMessage(), false);
         }
     }

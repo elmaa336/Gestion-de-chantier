@@ -1,11 +1,11 @@
 package com.chantier.controller;
 
 import com.chantier.MainApp;
-import com.chantier.dao.DashboardDAO;
-import com.chantier.dao.UtilisateurDAO;
 import com.chantier.model.Chantier;
 import com.chantier.model.Ouvrier;
 import com.chantier.model.Utilisateur;
+import com.chantier.service.DashboardService;
+import com.chantier.service.UtilisateurService;
 import com.chantier.util.DatabaseException;
 import com.chantier.util.SessionManager;
 import com.chantier.stock.view.StockView;
@@ -97,9 +97,9 @@ public class MainController {
     @FXML
     private StackPane contentArea;
 
-    private final UtilisateurDAO utilisateurDAO = new UtilisateurDAO();
+    private final UtilisateurService utilisateurService = new UtilisateurService();
 
-    private final DashboardDAO dashboardDAO = new DashboardDAO();
+    private final DashboardService dashboardService = new DashboardService();
 
     private final Map<Integer, String> roleNames = new HashMap<>();
     private final Map<Button, TranslateTransition> hoverTransitions = new HashMap<>();
@@ -197,7 +197,7 @@ public class MainController {
     @FXML
     private void handleNotifications() {
         try {
-            long count = dashboardDAO.charger().criticalMaterials();
+            long count = dashboardService.charger().criticalMaterials();
             showInfo("Notifications", count == 0
                     ? "Aucune alerte de stock critique."
                     : count + " article(s) ont atteint leur seuil minimum de stock.");
@@ -407,10 +407,10 @@ alert.setContentText(
     }
 
     private void showDashboard() {
-        DashboardDAO.DashboardSnapshot data = null;
+        DashboardService.DashboardSnapshot data = null;
         String loadError = null;
         try {
-            data = dashboardDAO.charger();
+            data = dashboardService.charger();
         } catch (DatabaseException | RuntimeException e) {
             loadError = "Les données du tableau de bord n'ont pas pu être chargées : " + e.getMessage();
         }
@@ -495,7 +495,7 @@ alert.setContentText(
         return card;
     }
 
-    private VBox budgetMetric(DashboardDAO.DashboardSnapshot data) {
+    private VBox budgetMetric(DashboardService.DashboardSnapshot data) {
         VBox card = new VBox(10);
         card.getStyleClass().add("metric-card");
         HBox top = new HBox(10);
@@ -528,7 +528,7 @@ alert.setContentText(
         return card;
     }
 
-    private VBox buildProjectPanel(DashboardDAO.DashboardSnapshot data) {
+    private VBox buildProjectPanel(DashboardService.DashboardSnapshot data) {
         VBox panel = new VBox(14);
         panel.getStyleClass().addAll("panel", "dashboard-panel", "projects-panel");
         HBox header = new HBox(12);
@@ -564,7 +564,7 @@ alert.setContentText(
             rows.add(label, i, 0);
         }
 
-        List<DashboardDAO.ProjectSummary> projects = data == null ? List.of() : data.projects();
+        List<DashboardService.ProjectSummary> projects = data == null ? List.of() : data.projects();
         Runnable refreshRows = () -> renderProjectRows(rows, projects, search.getText(), filter.getValue());
         search.textProperty().addListener((observable, oldValue, newValue) -> refreshRows.run());
         filter.valueProperty().addListener((observable, oldValue, newValue) -> refreshRows.run());
@@ -573,11 +573,11 @@ alert.setContentText(
         return panel;
     }
 
-    private void renderProjectRows(GridPane rows, List<DashboardDAO.ProjectSummary> projects,
+    private void renderProjectRows(GridPane rows, List<DashboardService.ProjectSummary> projects,
                                    String query, String statusFilterValue) {
         rows.getChildren().removeIf(node -> GridPane.getRowIndex(node) != null && GridPane.getRowIndex(node) > 0);
         String normalizedQuery = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        Predicate<DashboardDAO.ProjectSummary> matches = project -> {
+        Predicate<DashboardService.ProjectSummary> matches = project -> {
             Chantier chantier = project.chantier();
             boolean textMatch = chantier.getNom().toLowerCase(Locale.ROOT).contains(normalizedQuery)
                     || (chantier.getClient() != null && chantier.getClient().toLowerCase(Locale.ROOT).contains(normalizedQuery));
@@ -585,7 +585,7 @@ alert.setContentText(
                     || chantier.getEtat().equalsIgnoreCase(statusFilterValue);
             return textMatch && statusMatch;
         };
-        List<DashboardDAO.ProjectSummary> visible = projects.stream().filter(matches).toList();
+        List<DashboardService.ProjectSummary> visible = projects.stream().filter(matches).toList();
         if (visible.isEmpty()) {
             Label empty = new Label(projects.isEmpty() ? "Aucun chantier enregistré." : "Aucun chantier ne correspond à la recherche.");
             empty.getStyleClass().add("empty-dashboard-note");
@@ -593,7 +593,7 @@ alert.setContentText(
             return;
         }
         for (int rowIndex = 0; rowIndex < visible.size(); rowIndex++) {
-            DashboardDAO.ProjectSummary item = visible.get(rowIndex);
+            DashboardService.ProjectSummary item = visible.get(rowIndex);
             Chantier chantier = item.chantier();
             Label name = new Label(chantier.getNom());
             name.getStyleClass().add("project-name");
@@ -640,7 +640,7 @@ alert.setContentText(
         }
     }
 
-    private VBox buildExpensePanel(DashboardDAO.DashboardSnapshot data) {
+    private VBox buildExpensePanel(DashboardService.DashboardSnapshot data) {
         VBox panel = new VBox(12);
         panel.getStyleClass().addAll("panel", "dashboard-panel", "expense-panel");
         Label title = new Label("Répartition des dépenses");
@@ -648,7 +648,7 @@ alert.setContentText(
         Label caption = new Label("Montants enregistrés par catégorie");
         caption.getStyleClass().add("metric-note");
 
-        List<DashboardDAO.ExpenseCategory> expenses = data == null ? List.of() : data.expenses();
+        List<DashboardService.ExpenseCategory> expenses = data == null ? List.of() : data.expenses();
         PieChart chart = new PieChart();
         chart.setLegendVisible(false);
         chart.setLabelsVisible(false);
@@ -658,7 +658,7 @@ alert.setContentText(
         chart.setPrefSize(190, 190);
         chart.setMinSize(165, 165);
         String[] colors = {"#F4F4F5", "#D4D4D8", "#A1A1AA", "#71717A", "#52525B", "#3F3F46"};
-        for (DashboardDAO.ExpenseCategory category : expenses) {
+        for (DashboardService.ExpenseCategory category : expenses) {
             PieChart.Data slice = new PieChart.Data(category.label(), category.amount().doubleValue());
             int colorIndex = chart.getData().size() % colors.length;
             slice.nodeProperty().addListener((observable, oldNode, node) -> {
@@ -686,7 +686,7 @@ alert.setContentText(
             legend.getChildren().add(empty);
         } else {
             for (int i = 0; i < expenses.size(); i++) {
-                DashboardDAO.ExpenseCategory category = expenses.get(i);
+                DashboardService.ExpenseCategory category = expenses.get(i);
                 HBox line = new HBox(8);
                 line.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
                 Label swatch = new Label();
@@ -705,7 +705,7 @@ alert.setContentText(
         return panel;
     }
 
-    private VBox buildQuickActions(DashboardDAO.DashboardSnapshot data) {
+    private VBox buildQuickActions(DashboardService.DashboardSnapshot data) {
         VBox panel = new VBox(12);
         Label title = new Label("Accès rapides & actions");
         title.getStyleClass().add("section-title");
@@ -754,12 +754,12 @@ alert.setContentText(
         return badge;
     }
 
-    private void openAttendanceDialog(DashboardDAO.DashboardSnapshot data) {
+    private void openAttendanceDialog(DashboardService.DashboardSnapshot data) {
         if (sessionUtilisateur == null) {
             showInfo("Pointage", "Une session utilisateur est nécessaire pour enregistrer un pointage.");
             return;
         }
-        List<DashboardDAO.ProjectSummary> activeProjects = data == null ? List.of() : data.projects().stream()
+        List<DashboardService.ProjectSummary> activeProjects = data == null ? List.of() : data.projects().stream()
                 .filter(project -> project.chantier().getEtat() != null
                         && project.chantier().getEtat().equalsIgnoreCase("En cours"))
                 .toList();
@@ -774,12 +774,12 @@ alert.setContentText(
         ButtonType saveType = new ButtonType("Enregistrer", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(saveType, ButtonType.CANCEL);
 
-        ComboBox<DashboardDAO.ProjectSummary> projectBox = new ComboBox<>(FXCollections.observableArrayList(activeProjects));
+        ComboBox<DashboardService.ProjectSummary> projectBox = new ComboBox<>(FXCollections.observableArrayList(activeProjects));
         projectBox.setConverter(new StringConverter<>() {
-            @Override public String toString(DashboardDAO.ProjectSummary item) {
+            @Override public String toString(DashboardService.ProjectSummary item) {
                 return item == null ? "" : item.chantier().getNom();
             }
-            @Override public DashboardDAO.ProjectSummary fromString(String value) { return null; }
+            @Override public DashboardService.ProjectSummary fromString(String value) { return null; }
         });
         projectBox.setMaxWidth(Double.MAX_VALUE);
         ComboBox<Ouvrier> workerBox = new ComboBox<>();
@@ -798,11 +798,11 @@ alert.setContentText(
         hours.setMaxWidth(Double.MAX_VALUE);
 
         Runnable refreshWorkers = () -> {
-            DashboardDAO.ProjectSummary selected = projectBox.getValue();
+            DashboardService.ProjectSummary selected = projectBox.getValue();
             if (selected == null) return;
             try {
                 workerBox.setItems(FXCollections.observableArrayList(
-                        dashboardDAO.listerOuvriersAffectes(selected.chantier().getIdChantier())));
+                        dashboardService.listerOuvriersAffectes(selected.chantier().getIdChantier())));
                 if (!workerBox.getItems().isEmpty()) workerBox.getSelectionModel().selectFirst();
             } catch (DatabaseException e) {
                 workerBox.getItems().clear();
@@ -834,19 +834,19 @@ alert.setContentText(
 
         Optional<ButtonType> result = dialog.showAndWait();
         if (result.isPresent() && result.get() == saveType) {
-            DashboardDAO.ProjectSummary project = projectBox.getValue();
+            DashboardService.ProjectSummary project = projectBox.getValue();
             Ouvrier worker = workerBox.getValue();
             if (project == null || worker == null) {
                 showInfo("Pointage", "Choisissez un chantier et un ouvrier affecté.");
                 return;
             }
             try {
-                dashboardDAO.enregistrerPointage(worker.getIdOuvrier(), project.chantier().getIdChantier(),
+                dashboardService.enregistrerPointage(worker.getIdOuvrier(), project.chantier().getIdChantier(),
                         sessionUtilisateur.getIdUser(), statusBox.getValue(), BigDecimal.valueOf(hours.getValue()));
                 showInfo("Pointage enregistré", worker.getNom() + " " + worker.getPrenom()
                         + " : " + statusBox.getValue().toLowerCase(Locale.FRENCH) + ".");
                 showDashboard();
-            } catch (DatabaseException e) {
+            } catch (DatabaseException | IllegalArgumentException e) {
                 showInfo("Erreur de pointage", e.getMessage());
             }
         }
@@ -877,7 +877,7 @@ alert.setContentText(
         }
     }
 
-    private String presenceBadge(DashboardDAO.DashboardSnapshot data) {
+    private String presenceBadge(DashboardService.DashboardSnapshot data) {
         if (data.assignedWorkers() <= 0) return "Aucun ouvrier affecté";
         int percentage = (int) Math.round(data.presentWorkers() * 100.0 / data.assignedWorkers());
         return percentage + "% présents";
@@ -1299,7 +1299,7 @@ alert.setContentText(
 
     private void loadRoleOptions() throws DatabaseException {
         List<RoleOption> roles = new ArrayList<>();
-        for (Map.Entry<Integer, String> entry : utilisateurDAO.listerRoles().entrySet()) {
+        for (Map.Entry<Integer, String> entry : utilisateurService.listerRoles().entrySet()) {
             RoleOption role = new RoleOption(entry.getKey(), entry.getValue());
             roles.add(role);
             roleNames.put(role.id(), role.name());
@@ -1313,7 +1313,7 @@ alert.setContentText(
     private void refreshUtilisateurs() throws DatabaseException {
 
         utilisateurs.setAll(
-                utilisateurDAO.listerTous()
+                utilisateurService.listerTous()
         );
 
         updateUserFilter();
@@ -1376,7 +1376,7 @@ alert.setContentText(
 
             if (creating) {
 
-                utilisateurDAO.ajouter(utilisateur);
+                utilisateurService.ajouter(utilisateur);
 
                 refreshUtilisateurs();
                 clearForm();
@@ -1395,7 +1395,7 @@ alert.setContentText(
                     );
                 }
 
-                if (utilisateurDAO.modifier(utilisateur)) {
+                if (utilisateurService.modifier(utilisateur)) {
 
                     refreshUtilisateurs();
                     clearForm();
@@ -1464,7 +1464,7 @@ alert.setContentText(
         try {
 
             if (
-                    utilisateurDAO.supprimer(
+                    utilisateurService.supprimer(
                             selectedUtilisateur.getIdUser()
                     )
             ) {
@@ -1651,7 +1651,7 @@ alert.setContentText(
     }
 
     private String findRoleName(int idRole) throws DatabaseException {
-        return Optional.ofNullable(utilisateurDAO.nomRole(idRole))
+        return Optional.ofNullable(utilisateurService.nomRole(idRole))
                 .orElse("Rôle inconnu");
     }
 

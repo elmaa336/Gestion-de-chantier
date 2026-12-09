@@ -1,14 +1,14 @@
 package com.chantier.controller;
 
-import com.chantier.dao.OuvrierDAO;
-import com.chantier.dao.PhaseDAO;
-import com.chantier.dao.TacheDAO;
-import com.chantier.dao.TacheHistoriqueDAO;
 import com.chantier.model.Chantier;
 import com.chantier.model.Ouvrier;
 import com.chantier.model.Phase;
 import com.chantier.model.Tache;
 import com.chantier.model.TacheHistorique;
+import com.chantier.service.OuvrierService;
+import com.chantier.service.PhaseService;
+import com.chantier.service.TacheHistoriqueService;
+import com.chantier.service.TacheService;
 import com.chantier.util.DatabaseException;
 import com.chantier.util.SessionManager;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -51,10 +51,10 @@ public final class PhaseTacheController {
     private static final DateTimeFormatter HISTORIQUE_FORMAT =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
-    private final PhaseDAO phaseDAO = new PhaseDAO();
-    private final TacheDAO tacheDAO = new TacheDAO();
-    private final TacheHistoriqueDAO historiqueDAO = new TacheHistoriqueDAO();
-    private final OuvrierDAO ouvrierDAO = new OuvrierDAO();
+    private final PhaseService phaseService = new PhaseService();
+    private final TacheService tacheService = new TacheService();
+    private final TacheHistoriqueService historiqueService = new TacheHistoriqueService();
+    private final OuvrierService ouvrierService = new OuvrierService();
 
     private final ObservableList<Phase> phases = FXCollections.observableArrayList();
     private final ObservableList<Tache> taches = FXCollections.observableArrayList();
@@ -265,7 +265,7 @@ public final class PhaseTacheController {
 
     private void chargerOuvriers() {
         try {
-            ouvriers.setAll(ouvrierDAO.afficherTous());
+            ouvriers.setAll(ouvrierService.afficherTous());
         } catch (DatabaseException exception) {
             alerte("Chargement des ouvriers impossible : " + exception.getMessage());
         }
@@ -342,9 +342,9 @@ public final class PhaseTacheController {
                     ? -1
                     : phaseSelectionnee.getIdPhase();
 
-            phases.setAll(phaseDAO.listerParChantier(chantier.getIdChantier()));
+            phases.setAll(phaseService.listerParChantier(chantier.getIdChantier()));
             for (Phase phase : phases) {
-                phase.getTaches().addAll(tacheDAO.listerParPhase(phase.getIdPhase()));
+                phase.getTaches().addAll(tacheService.listerParPhase(phase.getIdPhase()));
             }
 
             phaseSelectionnee = phases.stream()
@@ -364,7 +364,7 @@ public final class PhaseTacheController {
         try {
             taches.clear();
             if (phaseSelectionnee != null) {
-                taches.setAll(tacheDAO.listerParPhase(phaseSelectionnee.getIdPhase()));
+                taches.setAll(tacheService.listerParPhase(phaseSelectionnee.getIdPhase()));
                 phaseSelectionnee.getTaches().clear();
                 phaseSelectionnee.getTaches().addAll(taches);
             }
@@ -394,7 +394,7 @@ public final class PhaseTacheController {
                 .filter(nom -> !nom.isBlank())
                 .ifPresent(nom -> {
                     try {
-                        phaseDAO.ajouter(new Phase(
+                        phaseService.ajouter(new Phase(
                                 0,
                                 chantier.getIdChantier(),
                                 nom.trim(),
@@ -417,7 +417,7 @@ public final class PhaseTacheController {
         }
 
         try {
-            int nombreTaches = phaseDAO.compterTaches(phase.getIdPhase());
+            int nombreTaches = phaseService.compterTaches(phase.getIdPhase());
             Alert confirmation = new Alert(
                     Alert.AlertType.CONFIRMATION,
                     "Cette phase contient " + nombreTaches
@@ -427,7 +427,7 @@ public final class PhaseTacheController {
             );
             confirmation.setHeaderText("Supprimer « " + phase.getNom() + " » ?");
             if (confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
-                phaseDAO.supprimer(phase.getIdPhase());
+                phaseService.supprimer(phase.getIdPhase());
                 phaseSelectionnee = null;
                 charger();
             }
@@ -500,12 +500,12 @@ public final class PhaseTacheController {
             tache.actualiserStatut();
 
             if (tache.getIdTache() == 0) {
-                tacheDAO.ajouter(tache);
+                tacheService.ajouter(tache);
             } else {
                 Integer idUtilisateur = SessionManager.getUtilisateur() == null
                         ? null
                         : SessionManager.getUtilisateur().getIdUser();
-                tacheDAO.modifierAvancement(
+                tacheService.modifierAvancement(
                         tache,
                         idUtilisateur,
                         "Mise à jour depuis le suivi du chantier"
@@ -537,7 +537,7 @@ public final class PhaseTacheController {
         );
         if (confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
             try {
-                tacheDAO.supprimer(tache.getIdTache());
+                tacheService.supprimer(tache.getIdTache());
                 viderFormulaire();
                 chargerTaches();
             } catch (DatabaseException exception) {
@@ -553,7 +553,7 @@ public final class PhaseTacheController {
         }
 
         try {
-            historique.setAll(historiqueDAO.listerParTache(tacheSelectionnee.getIdTache()));
+            historique.setAll(historiqueService.listerParTache(tacheSelectionnee.getIdTache()));
             historiqueList.setItems(historique);
         } catch (DatabaseException exception) {
             historiqueList.getItems().clear();

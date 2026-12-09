@@ -9,7 +9,6 @@ import com.chantier.util.SqlExceptionHandler;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -66,8 +65,8 @@ public class OuvrierDAO {
 
     // Ajouter un ouvrier
     boolean ajouter(Connection connection, Ouvrier ouvrier)
-            throws SQLException {
-
+            throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = """
             INSERT INTO ouvrier
             (nom, prenom, cin, telephone, salaire_jour,
@@ -87,12 +86,13 @@ public class OuvrierDAO {
 
             return ps.executeUpdate() > 0;
         }
+        });
     }
 
     // Afficher tous les ouvriers
     List<Ouvrier> afficherTous(Connection connection)
-            throws SQLException {
-
+            throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         List<Ouvrier> ouvriers = new ArrayList<>();
 
         String sql = """
@@ -122,12 +122,13 @@ public class OuvrierDAO {
         }
 
         return ouvriers;
+        });
     }
 
     // Modifier un ouvrier
     boolean modifier(Connection connection, Ouvrier ouvrier)
-            throws SQLException {
-
+            throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = """
             UPDATE ouvrier
             SET nom = ?, prenom = ?, cin = ?, telephone = ?,
@@ -148,12 +149,13 @@ public class OuvrierDAO {
 
             return ps.executeUpdate() > 0;
         }
+        });
     }
 
     // Supprimer un ouvrier
     boolean supprimer(Connection connection, int idOuvrier)
-            throws SQLException {
-
+            throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = """
             DELETE FROM ouvrier
             WHERE id_ouvrier = ?
@@ -165,12 +167,13 @@ public class OuvrierDAO {
 
             return ps.executeUpdate() > 0;
         }
+        });
     }
 
     // Rechercher un ouvrier par CIN
     Ouvrier rechercherParCIN(Connection connection, String cin)
-            throws SQLException {
-
+            throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = """
             SELECT id_ouvrier, nom, prenom, cin, telephone,
                    salaire_jour, id_qualification, actif
@@ -200,5 +203,6 @@ public class OuvrierDAO {
         }
 
         return null;
+        });
     }
 }

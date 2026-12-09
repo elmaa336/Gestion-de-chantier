@@ -1,9 +1,9 @@
 
 package com.chantier.controller;
 
-import com.chantier.dao.OuvrierDAO;
 import com.chantier.model.Ouvrier;
 import com.chantier.model.Qualification;
+import com.chantier.service.OuvrierService;
 import com.chantier.util.DatabaseException;
 
 import javafx.collections.FXCollections;
@@ -35,7 +35,7 @@ public class OuvrierController {
     @FXML private TableColumn<Ouvrier, String> qualificationColumn;
     @FXML private TableColumn<Ouvrier, Boolean> actifColumn;
 
-    private final OuvrierDAO ouvrierDAO = new OuvrierDAO();
+    private final OuvrierService ouvrierService = new OuvrierService();
 
     private final ObservableList<Ouvrier> listeOuvriers =
             FXCollections.observableArrayList();
@@ -86,7 +86,7 @@ public class OuvrierController {
 
         listeQualifications.clear();
         try {
-            listeQualifications.setAll(ouvrierDAO.listerQualifications());
+            listeQualifications.setAll(ouvrierService.listerQualifications());
             qualificationCombo.setItems(listeQualifications);
         } catch (DatabaseException e) {
             afficherErreur("Erreur de chargement des qualifications", e);
@@ -101,7 +101,7 @@ public class OuvrierController {
 
         try {
             listeOuvriers.addAll(
-                    ouvrierDAO.afficherTous()
+                    ouvrierService.afficherTous()
             );
 
         } catch (DatabaseException e) {
@@ -132,13 +132,13 @@ public class OuvrierController {
         );
 
         try {
-            if (ouvrierDAO.ajouter(ouvrier)) {
+            if (ouvrierService.ajouter(ouvrier)) {
                 afficherMessage("Ouvrier ajoutÃ© avec succÃ¨s.");
                 viderChamps();
                 afficherOuvriers();
             }
 
-        } catch (DatabaseException e) {
+        } catch (DatabaseException | IllegalArgumentException e) {
             afficherErreur("Erreur lors de l'ajout", e);
         }
     }
@@ -173,13 +173,13 @@ public class OuvrierController {
         selection.setActif(actifCheck.isSelected());
 
         try {
-            if (ouvrierDAO.modifier(selection)) {
+            if (ouvrierService.modifier(selection)) {
                 afficherMessage("Ouvrier modifiÃ© avec succÃ¨s.");
                 viderChamps();
                 afficherOuvriers();
             }
 
-        } catch (DatabaseException e) {
+        } catch (DatabaseException | IllegalArgumentException e) {
             afficherErreur("Erreur lors de la modification", e);
         }
     }
@@ -205,7 +205,7 @@ public class OuvrierController {
                 == ButtonType.OK) {
 
             try {
-                if (ouvrierDAO.supprimer(selection.getIdOuvrier())) {
+                if (ouvrierService.supprimer(selection.getIdOuvrier())) {
 
                     afficherMessage("Ouvrier supprimÃ©.");
                     viderChamps();

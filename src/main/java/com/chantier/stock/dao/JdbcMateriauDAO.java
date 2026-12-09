@@ -32,7 +32,8 @@ public class JdbcMateriauDAO {
         }
         });
     }
-    public Materiau trouverPourMaj(Connection c,int id) throws SQLException, DatabaseException {
+    public Materiau trouverPourMaj(Connection c,int id) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         try (var ps=c.prepareStatement("SELECT id_materiau,nom,unite,quantite_stock,seuil_minimum,prix_unitaire FROM materiau WHERE id_materiau=? FOR UPDATE")){
             ps.setInt(1,id);
             try(var rs=ps.executeQuery()){
@@ -40,6 +41,7 @@ public class JdbcMateriauDAO {
                 return convertir(rs);
             }
         }
+        });
     }
     public int ajouter(String nom,String unite,BigDecimal seuil,BigDecimal prix) throws DatabaseException {
         return SqlExceptionHandler.call(() -> {
@@ -75,10 +77,12 @@ public class JdbcMateriauDAO {
         }
         });
     }
-    public void mettreAJourStock(Connection c,int id,BigDecimal nouveau) throws SQLException, DatabaseException {
+    public void mettreAJourStock(Connection c,int id,BigDecimal nouveau) throws DatabaseException {
+        SqlExceptionHandler.run(() -> {
         try(var ps=c.prepareStatement("UPDATE materiau SET quantite_stock=? WHERE id_materiau=?")){
             ps.setBigDecimal(1,nouveau);ps.setInt(2,id);
             if(ps.executeUpdate()!=1)throw new DatabaseException("Mise à jour du stock impossible.");
         }
+        });
     }
 }

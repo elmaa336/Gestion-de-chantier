@@ -6,8 +6,8 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.control.*;
 
-import com.chantier.dao.DepenseDAO;
 import com.chantier.model.Depense;
+import com.chantier.service.DepenseService;
 import com.chantier.util.DatabaseException;
 
 import java.math.BigDecimal;
@@ -28,7 +28,7 @@ public class DepenseController {
     @FXML private TableColumn<Depense, BigDecimal> montantColumn;
     @FXML private TableColumn<Depense, LocalDate> dateColumn;
 
-    private final DepenseDAO dao = new DepenseDAO();
+    private final DepenseService depenseService = new DepenseService();
 
     @FXML
     public void initialize() {
@@ -171,7 +171,7 @@ public class DepenseController {
         try {
             Depense depense = lireFormulaire();
 
-            boolean succes = dao.ajouter(
+            boolean succes = depenseService.ajouter(
                 depense,
                 depense.getIdUser()
             );
@@ -210,7 +210,7 @@ public class DepenseController {
 
             depense.setIdDepense(selection.getIdDepense());
 
-            boolean succes = dao.modifier(depense);
+            boolean succes = depenseService.modifier(depense);
 
             if (succes) {
                 afficherInfo("DÃ©pense modifiÃ©e avec succÃ¨s.");
@@ -254,7 +254,7 @@ public class DepenseController {
         }
 
         try {
-            if (dao.supprimer(selection.getIdDepense())) {
+            if (depenseService.supprimer(selection.getIdDepense())) {
                 afficherInfo("Dépense supprimée avec succès.");
                 effacer();
                 actualiser();
@@ -272,7 +272,7 @@ public class DepenseController {
         try {
             depenseTable.setItems(
                 FXCollections.observableArrayList(
-                    dao.afficherToutes()
+                    depenseService.afficherToutes()
                 )
             );
         } catch (DatabaseException exception) {
@@ -291,7 +291,7 @@ public class DepenseController {
 
             depenseTable.setItems(
                 FXCollections.observableArrayList(
-                    dao.afficherParChantier(idChantier)
+                    depenseService.afficherParChantier(idChantier)
                 )
             );
 

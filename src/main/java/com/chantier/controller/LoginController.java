@@ -1,8 +1,8 @@
 package com.chantier.controller;
 
 import com.chantier.MainApp;
-import com.chantier.dao.UtilisateurDAO;
 import com.chantier.model.Utilisateur;
+import com.chantier.service.UtilisateurService;
 import com.chantier.util.DatabaseException;
 import com.chantier.util.SessionManager;
 import javafx.fxml.FXML;
@@ -30,7 +30,7 @@ public class LoginController {
     @FXML
     private Label errorLabel;
 
-    private final UtilisateurDAO utilisateurDAO = new UtilisateurDAO();
+    private final UtilisateurService utilisateurService = new UtilisateurService();
     private boolean passwordVisible;
 
     @FXML
@@ -73,7 +73,7 @@ public class LoginController {
         }
 
         try {
-            Utilisateur utilisateur = utilisateurDAO.authentifier(login, password);
+            Utilisateur utilisateur = utilisateurService.authentifier(login, password);
             if (utilisateur == null) {
                 showError("Identifiant ou mot de passe incorrect.");
                 passwordField.clear();
