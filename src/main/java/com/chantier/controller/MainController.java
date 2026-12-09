@@ -12,6 +12,7 @@ import com.chantier.stock.view.StockView;
 import com.chantier.stock.view.MaterielView;
 import com.chantier.stock.view.DepensesView;
 import com.chantier.stock.view.Ui;
+import com.chantier.view.TableContextMenuSupport;
 
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
@@ -52,7 +53,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.SVGPath;
 import javafx.util.Duration;
@@ -205,6 +205,7 @@ public class MainController {
             return;
         }
 
+        applyRoleBasedNavigation();
         setActiveNavigation(route);
 
         pageBreadcrumbLabel.setText(
@@ -654,18 +655,21 @@ alert.setContentText(
         chart.setStartAngle(90);
         chart.setPrefSize(190, 190);
         chart.setMinSize(165, 165);
-        String[] colors = {"#F4F4F5", "#D4D4D8", "#A1A1AA", "#71717A", "#52525B", "#3F3F46"};
+        String[] sliceStyles = {
+                "expense-slice-sage", "expense-slice-blue", "expense-slice-violet",
+                "expense-slice-amber", "expense-slice-rose", "expense-slice-slate"
+        };
         for (DashboardService.ExpenseCategory category : expenses) {
             PieChart.Data slice = new PieChart.Data(category.label(), category.amount().doubleValue());
-            int colorIndex = chart.getData().size() % colors.length;
+            String styleClass = sliceStyles[chart.getData().size() % sliceStyles.length];
             slice.nodeProperty().addListener((observable, oldNode, node) -> {
-                if (node != null) node.setStyle("-fx-pie-color: " + colors[colorIndex] + ";");
+                if (node != null) node.getStyleClass().add(styleClass);
             });
             chart.getData().add(slice);
         }
         StackPane chartStack = new StackPane(chart);
         chartStack.getStyleClass().add("expense-chart-wrap");
-        Circle hole = new Circle(44, Color.web("#191A1D"));
+        Circle hole = new Circle(44);
         hole.getStyleClass().add("expense-chart-hole");
         BigDecimal totalExpenses = data == null || data.spent() == null ? BigDecimal.ZERO : data.spent();
         Label chartTotal = new Label(abbreviatedMoney(totalExpenses));
@@ -688,7 +692,9 @@ alert.setContentText(
                 line.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
                 Label swatch = new Label();
                 swatch.getStyleClass().add("expense-legend-swatch");
-                swatch.setStyle("-fx-background-color: " + colors[i % colors.length] + ";");
+                swatch.getStyleClass().add(
+                        sliceStyles[i % sliceStyles.length].replace("expense-slice-", "expense-swatch-")
+                );
                 Label categoryName = new Label(category.label());
                 categoryName.getStyleClass().add("expense-legend-label");
                 Label amount = new Label(percentOf(category.amount(), totalExpenses) + "%");
@@ -1190,8 +1196,30 @@ alert.setContentText(
                         populateForm(newValue);
                     }
                 });
+        TableContextMenuSupport.install(
+                table,
+                this::showUtilisateurDetails,
+                this::populateForm,
+                utilisateur -> {
+                    selectedUtilisateur = utilisateur;
+                    deleteUtilisateur();
+                },
+                () -> UserSession.getInstance().isAdmin(),
+                () -> UserSession.getInstance().isAdmin()
+        );
 
         return table;
+    }
+
+    private void showUtilisateurDetails(Utilisateur utilisateur) {
+        showInfo(
+                "Détails de l'utilisateur",
+                "Nom : " + utilisateur.getNom()
+                        + "\nIdentifiant : " + utilisateur.getLogin()
+                        + "\nRôle : " + roleNames.getOrDefault(
+                                utilisateur.getIdRole(), "Inconnu")
+                        + "\nStatut : " + (utilisateur.isActif() ? "Actif" : "Inactif")
+        );
     }
 
     private VBox createUtilisateurEditor() {

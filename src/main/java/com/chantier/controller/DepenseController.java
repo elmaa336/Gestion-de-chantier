@@ -10,6 +10,7 @@ import com.chantier.model.Depense;
 import com.chantier.service.DepenseService;
 import com.chantier.util.DatabaseException;
 import com.chantier.util.UserSession;
+import com.chantier.view.TableContextMenuSupport;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -63,6 +64,17 @@ public class DepenseController {
         );
 
         datePicker.setValue(LocalDate.now());
+        TableContextMenuSupport.install(
+            depenseTable,
+            this::afficherDetailsDepense,
+            depense -> depenseTable.getSelectionModel().select(depense),
+            depense -> {
+                depenseTable.getSelectionModel().select(depense);
+                supprimer();
+            },
+            () -> true,
+            () -> UserSession.getInstance().isAdmin()
+        );
 
         depenseTable.getSelectionModel()
             .selectedItemProperty()
@@ -252,6 +264,7 @@ public class DepenseController {
         );
 
         confirmation.setHeaderText("Confirmation");
+        TableContextMenuSupport.styleDialog(confirmation);
 
         if (confirmation.showAndWait()
                 .orElse(ButtonType.CANCEL) != ButtonType.OK) {
@@ -326,6 +339,7 @@ public class DepenseController {
         alert.setTitle("Gestion des dÃ©penses");
         alert.setHeaderText(null);
         alert.setContentText(message);
+        TableContextMenuSupport.styleDialog(alert);
         alert.showAndWait();
     }
 
@@ -335,6 +349,22 @@ public class DepenseController {
         alert.setTitle("Gestion des dÃ©penses");
         alert.setHeaderText(null);
         alert.setContentText(message);
+        TableContextMenuSupport.styleDialog(alert);
         alert.showAndWait();
+    }
+
+    private void afficherDetailsDepense(Depense depense) {
+        Alert details = new Alert(Alert.AlertType.INFORMATION);
+        details.setTitle("Détails de la dépense");
+        details.setHeaderText(depense.getLibelle());
+        details.setContentText(
+            "Montant : " + depense.getMontant() + " DH"
+                + "\nDate : " + depense.getDateDepense()
+                + "\nChantier : " + depense.getIdChantier()
+                + "\nCatégorie : " + depense.getIdCategorie()
+                + "\nUtilisateur : " + depense.getIdUser()
+        );
+        TableContextMenuSupport.styleDialog(details);
+        details.showAndWait();
     }
 }

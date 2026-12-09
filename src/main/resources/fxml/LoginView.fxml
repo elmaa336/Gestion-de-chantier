@@ -10,8 +10,7 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.shape.SVGPath?>
 
-<StackPane fx:id="rootPane"
-           prefHeight="720.0"
+<StackPane prefHeight="720.0"
            prefWidth="1150.0"
            styleClass="root-canvas"
            stylesheets="@../css/style.css"
@@ -144,8 +143,7 @@
         </VBox>
 
         <!-- Login action -->
-        <Button fx:id="loginButton"
-                text="Se connecter"
+        <Button text="Se connecter"
                 defaultButton="true"
                 onAction="#handleLogin"
                 maxWidth="320.0"

@@ -5,6 +5,7 @@ import com.chantier.util.SessionManager;
 import com.chantier.util.UserSession;
 import com.chantier.model.Utilisateur;
 import com.chantier.stock.model.*;
+import com.chantier.view.TableContextMenuSupport;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
@@ -66,6 +67,28 @@ public class StockView extends VBox {
         tableau.getSelectionModel().selectedItemProperty().addListener((obs,old,now)->{
             if(now!=null) {materiauMouvement.setValue(now);chargerHistorique(now.id());}
         });
+        TableContextMenuSupport.install(
+            tableau,
+            materiau -> Ui.info("Matériau : " + materiau.nom()
+                + "\nUnité : " + materiau.unite()
+                + "\nStock : " + materiau.quantiteStock()
+                + "\nSeuil minimum : " + materiau.seuilMinimum()
+                + "\nPrix unitaire : " + materiau.prixUnitaire() + " DH"),
+            this::formulaireMateriau,
+            materiau -> {
+                if (Ui.confirmer("Supprimer « " + materiau.nom()
+                        + " » ? La suppression est impossible si des mouvements le référencent.")) {
+                    try {
+                        controller.supprimer(materiau.id());
+                        charger();
+                    } catch (Exception exception) {
+                        Ui.erreur(exception);
+                    }
+                }
+            },
+            () -> true,
+            () -> UserSession.getInstance().isAdmin()
+        );
 
         Button ajouter=new Button("+ Ajouter"); Ui.button(ajouter,"btn-primary");
         Button modifier=new Button("Modifier"); Ui.button(modifier,"btn-secondary");

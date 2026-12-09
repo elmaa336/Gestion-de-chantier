@@ -13,19 +13,17 @@ public final class Ui {
 
     public static void installerStyles(Scene scene) {
         if (scene != null) {
-            URL moduleCss = Ui.class.getResource("/css/stock-budget.css");
-            if (moduleCss != null && !scene.getStylesheets().contains(moduleCss.toExternalForm())) {
-                scene.getStylesheets().add(moduleCss.toExternalForm());
+            URL sharedCss = Ui.class.getResource("/css/style.css");
+            if (sharedCss != null && !scene.getStylesheets().contains(sharedCss.toExternalForm())) {
+                scene.getStylesheets().add(sharedCss.toExternalForm());
             }
         }
     }
 
     private static void ajouterStyles(javafx.collections.ObservableList<String> styles) {
-        for (String resource : new String[]{"/css/style.css", "/css/stock-budget.css"}) {
-            URL url = Ui.class.getResource(resource);
-            if (url != null && !styles.contains(url.toExternalForm())) {
-                styles.add(url.toExternalForm());
-            }
+        URL url = Ui.class.getResource("/css/style.css");
+        if (url != null && !styles.contains(url.toExternalForm())) {
+            styles.add(url.toExternalForm());
         }
     }
 

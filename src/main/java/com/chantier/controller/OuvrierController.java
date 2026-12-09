@@ -6,6 +6,7 @@ import com.chantier.model.Qualification;
 import com.chantier.service.OuvrierService;
 import com.chantier.util.DatabaseException;
 import com.chantier.util.UserSession;
+import com.chantier.view.TableContextMenuSupport;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -81,6 +82,20 @@ public class OuvrierController {
         );
 
         ouvrierTable.setItems(listeOuvriers);
+        TableContextMenuSupport.install(
+                ouvrierTable,
+                this::afficherDetailsOuvrier,
+                ouvrier -> {
+                    ouvrierTable.getSelectionModel().select(ouvrier);
+                    selectionnerOuvrier();
+                },
+                ouvrier -> {
+                    ouvrierTable.getSelectionModel().select(ouvrier);
+                    supprimerOuvrier();
+                },
+                () -> true,
+                () -> UserSession.getInstance().isAdmin()
+        );
 
         chargerQualifications();
         afficherOuvriers();
@@ -205,6 +220,7 @@ public class OuvrierController {
         confirmation.setTitle("Confirmation");
         confirmation.setHeaderText("Supprimer cet ouvrier ?");
         confirmation.setContentText(selection.getNom());
+        TableContextMenuSupport.styleDialog(confirmation);
 
         if (confirmation.showAndWait().orElse(ButtonType.CANCEL)
                 == ButtonType.OK) {
@@ -251,6 +267,21 @@ public class OuvrierController {
                 break;
             }
         }
+    }
+
+    private void afficherDetailsOuvrier(Ouvrier ouvrier) {
+        Alert details = new Alert(Alert.AlertType.INFORMATION);
+        details.setTitle("Détails de l'ouvrier");
+        details.setHeaderText((ouvrier.getPrenom() + " " + ouvrier.getNom()).trim());
+        details.setContentText(
+                "CIN : " + ouvrier.getCin()
+                        + "\nTéléphone : " + ouvrier.getTelephone()
+                        + "\nSalaire / jour : " + ouvrier.getSalaireJour()
+                        + "\nQualification : " + ouvrier.getIdQualification()
+                        + "\nStatut : " + (ouvrier.isActif() ? "Actif" : "Inactif")
+        );
+        TableContextMenuSupport.styleDialog(details);
+        details.showAndWait();
     }
 
     // Vider les champs
@@ -303,6 +334,7 @@ public class OuvrierController {
     private void afficherMessage(String message) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setContentText(message);
+        TableContextMenuSupport.styleDialog(alert);
         alert.showAndWait();
     }
 
@@ -311,6 +343,7 @@ public class OuvrierController {
         alert.setTitle("Erreur");
         alert.setHeaderText(message);
         alert.setContentText(e.getMessage());
+        TableContextMenuSupport.styleDialog(alert);
         alert.showAndWait();
     }
 }

@@ -4,6 +4,7 @@ import com.chantier.model.Chantier;
 import com.chantier.service.ChantierService;
 import com.chantier.util.DatabaseException;
 import com.chantier.util.UserSession;
+import com.chantier.view.TableContextMenuSupport;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
@@ -130,6 +131,7 @@ public class ChantierController {
         if (chantierTable.getScene() != null) {
             alert.initOwner(chantierTable.getScene().getWindow());
         }
+        TableContextMenuSupport.styleDialog(alert);
         alert.showAndWait();
     }
 
@@ -206,6 +208,39 @@ public class ChantierController {
                 populateForm(newV);
             }
         });
+        TableContextMenuSupport.install(
+                chantierTable,
+                this::afficherDetailsChantier,
+                this::populateForm,
+                chantier -> {
+                    selectedChantier = chantier;
+                    handleDelete();
+                },
+                () -> true,
+                () -> UserSession.getInstance().isAdmin()
+        );
+    }
+
+    private void afficherDetailsChantier(Chantier chantier) {
+        Alert details = new Alert(Alert.AlertType.INFORMATION);
+        details.setTitle("Détails du chantier");
+        details.setHeaderText(chantier.getNom());
+        details.setContentText(
+                "Client : " + valeurOuTiret(chantier.getClient())
+                        + "\nAdresse : " + valeurOuTiret(chantier.getAdresse())
+                        + "\nBudget prévisionnel : "
+                        + (chantier.getBudgetPrevisionnel() == null
+                                ? "—"
+                                : chantier.getBudgetPrevisionnel() + " DH")
+                        + "\nÉtat : " + valeurOuTiret(chantier.getEtat())
+                        + "\nAvancement : " + chantier.getAvancement() + " %"
+        );
+        TableContextMenuSupport.styleDialog(details);
+        details.showAndWait();
+    }
+
+    private String valeurOuTiret(String valeur) {
+        return valeur == null || valeur.isBlank() ? "—" : valeur;
     }
 
     private void applyFilter() {
@@ -305,6 +340,7 @@ public class ChantierController {
         confirm.setTitle("Supprimer le chantier");
         confirm.setHeaderText("Confirmer la suppression");
         confirm.setContentText("Voulez-vous vraiment supprimer « " + selectedChantier.getNom() + " » ?");
+        TableContextMenuSupport.styleDialog(confirm);
 
         Optional<ButtonType> result = confirm.showAndWait();
         if (result.isEmpty() || result.get() != ButtonType.OK) {

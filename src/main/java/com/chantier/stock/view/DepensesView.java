@@ -5,6 +5,7 @@ import com.chantier.util.SessionManager;
 import com.chantier.util.UserSession;
 import com.chantier.model.Utilisateur;
 import com.chantier.stock.model.*;
+import com.chantier.view.TableContextMenuSupport;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
@@ -43,6 +44,29 @@ public class DepensesView extends VBox {
         tableau.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         tableau.getStyleClass().add("data-table");
         tableau.setMinHeight(400);
+        TableContextMenuSupport.install(
+            tableau,
+            depense -> Ui.info("Dépense : " + depense.libelle()
+                + "\nMontant : " + depense.montant() + " DH"
+                + "\nDate : " + depense.date()
+                + "\nCatégorie : " + depense.idCategorie()
+                + "\nRéférence facture : "
+                + (depense.refFacture() == null || depense.refFacture().isBlank()
+                        ? "—" : depense.refFacture())),
+            this::formulaire,
+            depense -> {
+                if (Ui.confirmer("Supprimer cette dépense ?")) {
+                    try {
+                        controller.supprimer(depense.id());
+                        charger();
+                    } catch (Exception exception) {
+                        Ui.erreur(exception);
+                    }
+                }
+            },
+            () -> true,
+            () -> UserSession.getInstance().isAdmin()
+        );
 
         Button ajouter=new Button("+ Ajouter dépense");Ui.button(ajouter,"btn-primary");
         Button modifier=new Button("Modifier");Ui.button(modifier,"btn-secondary");
@@ -114,9 +138,8 @@ public class DepensesView extends VBox {
             grille.addRow(3,Ui.labelChamp("Montant (DH)"),montant);
             grille.addRow(4,Ui.labelChamp("Date"),date);
             dialog.getDialogPane().setContent(grille);
-            dialog.getDialogPane().getStylesheets().addAll(
-                java.util.Objects.requireNonNull(getClass().getResource("/css/style.css")).toExternalForm(),
-                java.util.Objects.requireNonNull(getClass().getResource("/css/stock-budget.css")).toExternalForm());
+            dialog.getDialogPane().getStylesheets().add(
+                java.util.Objects.requireNonNull(getClass().getResource("/css/style.css")).toExternalForm());
             dialog.getDialogPane().getStyleClass().add("panel");
             ((Button)dialog.getDialogPane().lookupButton(ButtonType.OK)).getStyleClass().add("btn-primary");
             if(dialog.showAndWait().orElse(ButtonType.CANCEL)!=ButtonType.OK)return;

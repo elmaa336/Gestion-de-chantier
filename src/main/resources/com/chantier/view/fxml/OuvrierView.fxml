@@ -6,9 +6,8 @@
 
 <BorderPane xmlns="http://javafx.com/javafx/21"
             xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="com.chantier.controller.OuvrierController"
-            styleClass="root"
-            stylesheets="@style.css">
+fx:controller="com.chantier.controller.OuvrierController"
+styleClass="root">
 
     <top>
         <VBox spacing="6" styleClass="content-area">

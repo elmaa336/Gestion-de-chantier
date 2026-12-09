@@ -6,9 +6,7 @@
       fx:controller="com.chantier.controller.DepenseController"
       spacing="16"
       alignment="TOP_CENTER"
-      styleClass="app-shell"
-      stylesheets="@styles.css"
-      style="-fx-padding: 24;">
+      styleClass="module-page">
 
     <Label text="Gestion des Dépenses"
            styleClass="page-title"/>

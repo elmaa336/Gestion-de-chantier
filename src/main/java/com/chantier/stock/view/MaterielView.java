@@ -3,6 +3,7 @@ package com.chantier.stock.view;
 import com.chantier.stock.controller.MaterielController;
 import com.chantier.stock.model.Materiel;
 import com.chantier.util.UserSession;
+import com.chantier.view.TableContextMenuSupport;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.scene.control.*;
@@ -41,6 +42,26 @@ public class MaterielView extends VBox {
         tableau.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         tableau.getStyleClass().add("data-table");
         tableau.setMinHeight(390);
+        TableContextMenuSupport.install(
+            tableau,
+            materiel -> Ui.info("Matériel : " + materiel.nom()
+                + "\nRéférence : " + materiel.reference()
+                + "\nÉtat : " + materiel.etat()
+                + "\nDisponible : " + (materiel.disponible() ? "Oui" : "Non")),
+            this::formulaire,
+            materiel -> {
+                if (Ui.confirmer("Supprimer ce matériel ?")) {
+                    try {
+                        controller.supprimer(materiel.id());
+                        charger();
+                    } catch (Exception exception) {
+                        Ui.erreur(exception);
+                    }
+                }
+            },
+            () -> true,
+            () -> UserSession.getInstance().isAdmin()
+        );
 
         Button ajouter=new Button("+ Ajouter");Ui.button(ajouter,"btn-primary");
         Button modifier=new Button("Modifier");Ui.button(modifier,"btn-secondary");
