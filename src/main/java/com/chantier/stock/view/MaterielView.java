@@ -2,6 +2,9 @@ package com.chantier.stock.view;
 
 import com.chantier.stock.controller.MaterielController;
 import com.chantier.stock.model.Materiel;
+import com.chantier.util.UserSession;
+import com.chantier.view.TableContextMenuSupport;
+import com.chantier.view.ToastNotification;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.scene.control.*;
@@ -12,6 +15,8 @@ import java.util.function.Function;
 public class MaterielView extends VBox {
     private final MaterielController controller=new MaterielController();
     private final TableView<Materiel> tableau=new TableView<>();
+    private final javafx.collections.ObservableList<Materiel> materiels=FXCollections.observableArrayList();
+    private final TextField recherche=new TextField();
     private final Label total=new Label("—");
     private final Label disponible=new Label("—");
     private final Label affecte=new Label("—");
@@ -40,17 +45,43 @@ public class MaterielView extends VBox {
         tableau.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         tableau.getStyleClass().add("data-table");
         tableau.setMinHeight(390);
+        recherche.setPromptText("Rechercher un matériel…");Ui.input(recherche);
+        TableContextMenuSupport.installSearch(tableau,recherche,materiels,
+            m->m.nom()+" "+m.reference()+" "+m.etat()+" "+(m.disponible()?"disponible":"indisponible"));
+        TableContextMenuSupport.install(
+            tableau,
+            materiel -> Ui.info("Matériel : " + materiel.nom()
+                + "\nRéférence : " + materiel.reference()
+                + "\nÉtat : " + materiel.etat()
+                + "\nDisponible : " + (materiel.disponible() ? "Oui" : "Non")),
+            this::formulaire,
+            materiel -> {
+                if (Ui.confirmer("Supprimer « " + materiel.nom() + " » ?")) {
+                    try {
+                        controller.supprimer(materiel.id());
+                        charger();
+                        ToastNotification.show(tableau,"Matériel supprimé.");
+                    } catch (Exception exception) {
+                        Ui.erreur(exception);
+                    }
+                }
+            },
+            () -> true,
+            () -> UserSession.getInstance().isAdmin()
+        );
 
         Button ajouter=new Button("+ Ajouter");Ui.button(ajouter,"btn-primary");
         Button modifier=new Button("Modifier");Ui.button(modifier,"btn-secondary");
         Button supprimer=new Button("Supprimer");Ui.button(supprimer,"btn-danger-ghost");
+        boolean admin=UserSession.getInstance().isAdmin();
+        supprimer.setVisible(admin);supprimer.setManaged(admin);
         Button attribuer=new Button("Affecter à un chantier");Ui.button(attribuer,"btn-secondary");
         Button liberer=new Button("Libérer");Ui.button(liberer,"btn-secondary");
         Button actualiser=new Button("Actualiser");Ui.button(actualiser,"btn-secondary");
         ajouter.setOnAction(e->formulaire(null));
         modifier.setOnAction(e->{var m=selection();if(m!=null)formulaire(m);});
-        supprimer.setOnAction(e->{var m=selection();if(m!=null&&Ui.confirmer("Supprimer ce matériel ?")){
-            try{controller.supprimer(m.id());charger();}catch(Exception ex){Ui.erreur(ex);}}});
+        supprimer.setOnAction(e->{var m=selection();if(m!=null&&Ui.confirmer("Supprimer « "+m.nom()+" » ?")){
+            try{controller.supprimer(m.id());charger();ToastNotification.show(tableau,"Matériel supprimé.");}catch(Exception ex){Ui.erreur(ex);}}});
         attribuer.setOnAction(e->{var m=selection();if(m!=null){try{
             Integer id=Ui.demanderEntier("Affectation","ID du chantier destinataire :");
             if(id!=null){controller.affecter(m.id(),id);charger();Ui.info("Matériel affecté.");}
@@ -61,7 +92,7 @@ public class MaterielView extends VBox {
         actualiser.setOnAction(e->charger());
         HBox boutons=new HBox(8,ajouter,modifier,supprimer,attribuer,liberer,actualiser);
         boutons.getStyleClass().add("stock-actions");
-        VBox tableauPanel=new VBox(15,Ui.labelChamp("Inventaire des équipements"),tableau,boutons);
+        VBox tableauPanel=new VBox(15,Ui.labelChamp("Inventaire des équipements"),recherche,tableau,boutons);
         tableauPanel.getStyleClass().add("panel");
         getChildren().addAll(titres,indicateurs,tableauPanel);
         charger();
@@ -83,7 +114,7 @@ public class MaterielView extends VBox {
     private void charger() {
         try {
             List<Materiel> data=controller.lister();
-            tableau.setItems(FXCollections.observableArrayList(data));
+            materiels.setAll(data);
             total.setText(String.valueOf(data.size()));
             disponible.setText(String.valueOf(data.stream().filter(Materiel::disponible).count()));
             affecte.setText(String.valueOf(data.stream().filter(m->!m.disponible()).count()));
@@ -98,6 +129,7 @@ public class MaterielView extends VBox {
             if(materiel==null)controller.ajouter(v[0],v[1],v[2]);
             else controller.modifier(materiel.id(),v[0],v[1],v[2]);
             charger();
+            ToastNotification.show(tableau,materiel==null?"Matériel ajouté avec succès.":"Matériel modifié avec succès.");
         }catch(Exception e){Ui.erreur(e);}
     }
 }

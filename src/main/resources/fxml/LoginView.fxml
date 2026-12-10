@@ -10,11 +10,20 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.shape.SVGPath?>
 
-<StackPane xmlns="http://javafx.com/javafx/21"
+<StackPane prefHeight="720.0"
+           prefWidth="1150.0"
+           styleClass="root-canvas login-screen"
+           stylesheets="@../css/style.css"
+           xmlns="http://javafx.com/javafx/21"
            xmlns:fx="http://javafx.com/fxml/1"
            fx:controller="com.chantier.controller.LoginController"
-           stylesheets="@../css/style.css"
-           styleClass="login-screen">
+           >
+
+    <Region styleClass="ambient-glow-top-left"
+            mouseTransparent="true"/>
+
+    <Region styleClass="ambient-glow-bottom-right"
+            mouseTransparent="true"/>
 
     <VBox alignment="CENTER"
           spacing="20"
@@ -103,6 +112,7 @@
             </HBox>
         </VBox>
 
+        <!-- Login action -->
         <Label fx:id="errorLabel"
                visible="false"
                managed="false"

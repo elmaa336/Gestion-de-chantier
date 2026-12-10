@@ -118,7 +118,7 @@ public final class DialogueFicheTache {
 
         TableView<TacheHistorique> table =
                 new TableView<>(FXCollections.observableArrayList(historique));
-        table.getColumns().addAll(dateCol, auteurCol, evolutionCol, commentaireCol);
+        table.getColumns().setAll(List.of(dateCol, auteurCol, evolutionCol, commentaireCol));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPrefHeight(200);
         table.setPlaceholder(new Label("Aucune entrée."));

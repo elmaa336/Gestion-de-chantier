@@ -1,18 +1,31 @@
 
 package com.chantier.dao;
 
+import com.chantier.util.DatabaseConnection;
+import com.chantier.util.DatabaseException;
+import com.chantier.util.SqlExceptionHandler;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.sql.SQLException;
 
 public class AffectationDAO {
+
+    public boolean affecterOuvrier(int idOuvrier, int idChantier)
+            throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return affecterOuvrier(connection, idOuvrier, idChantier);
+            }
+        });
+    }
 
     public boolean affecterOuvrier(
             Connection connection,
             int idOuvrier,
             int idChantier
-    ) throws SQLException {
+    ) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
 
         // Vérifier si l'ouvrier possède déjà une affectation active
         String verificationSQL = """
@@ -49,5 +62,6 @@ public class AffectationDAO {
 
             return ps.executeUpdate() > 0;
         }
+        });
     }
 }

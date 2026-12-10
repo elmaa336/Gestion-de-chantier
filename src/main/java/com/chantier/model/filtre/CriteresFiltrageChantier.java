@@ -1,7 +1,6 @@
 package com.chantier.model.filtre;
 
 import java.time.LocalDate;
-import java.util.Objects;
 
 /**
  * Critères de filtrage multicritères d'un chantier (itération 3, évolution 2).

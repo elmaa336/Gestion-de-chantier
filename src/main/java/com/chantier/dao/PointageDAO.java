@@ -2,6 +2,9 @@
 package com.chantier.dao;
 
 import com.chantier.model.Pointage;
+import com.chantier.util.DatabaseConnection;
+import com.chantier.util.DatabaseException;
+import com.chantier.util.SqlExceptionHandler;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -15,6 +18,54 @@ import java.util.List;
 import java.util.Map;
 
 public class PointageDAO {
+
+    public boolean ajouter(Pointage pointage) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return ajouter(connection, pointage);
+            }
+        });
+    }
+
+    public List<Pointage> afficherTous() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return afficherTous(connection);
+            }
+        });
+    }
+
+    public boolean modifier(Pointage pointage) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return modifier(connection, pointage);
+            }
+        });
+    }
+
+    public boolean supprimer(int idPointage) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return supprimer(connection, idPointage);
+            }
+        });
+    }
+
+    public Map<String, Integer> statistiquesParStatut() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return statistiquesParStatut(connection);
+            }
+        });
+    }
+
+    public List<Integer> afficherIdsChantiers() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return afficherIdsChantiers(connection);
+            }
+        });
+    }
 
     // Ajouter un pointage
     public boolean ajouter(Connection connection, Pointage p)

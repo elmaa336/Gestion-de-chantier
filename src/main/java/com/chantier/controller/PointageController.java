@@ -1,12 +1,11 @@
 
 package com.chantier.controller;
 
-import com.chantier.dao.PointageDAO;
-import com.chantier.dao.OuvrierDAO;
 import com.chantier.model.Pointage;
 import com.chantier.model.Ouvrier;
-import com.chantier.util.DatabaseConnection;
-import com.chantier.util.SessionManager;
+import com.chantier.service.PointageService;
+import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -15,8 +14,6 @@ import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 
 import java.math.BigDecimal;
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.time.LocalDate;
 
 public class PointageController {
@@ -35,15 +32,10 @@ public class PointageController {
     @FXML private TableColumn<Pointage, String> statutColumn;
     @FXML private TableColumn<Pointage, BigDecimal> heuresColumn;
 
-    private final PointageDAO pointageDAO = new PointageDAO();
-    private final OuvrierDAO ouvrierDAO = new OuvrierDAO();
+    private final PointageService pointageService = new PointageService();
 
     private final ObservableList<Pointage> liste =
             FXCollections.observableArrayList();
-
-    private Connection getConnection() throws SQLException {
-        return DatabaseConnection.getInstance().getConnection();
-    }
 
     @FXML
     public void initialize() {
@@ -94,40 +86,34 @@ public class PointageController {
     }
 
     private void chargerOuvriers() {
-        try (Connection c = getConnection()) {
-
+        try {
             ouvrierCombo.setItems(
                     FXCollections.observableArrayList(
-                            ouvrierDAO.afficherTous(c)
+                            pointageService.listerOuvriers()
                     )
             );
-
-        } catch (SQLException e) {
+        } catch (DatabaseException | IllegalArgumentException e) {
             erreur("Chargement des ouvriers", e);
         }
     }
 
     private void chargerChantiers() {
-        try (Connection c = getConnection()) {
-
+        try {
             chantierCombo.setItems(
                     FXCollections.observableArrayList(
-                            pointageDAO.afficherIdsChantiers(c)
+                            pointageService.listerIdsChantiers()
                     )
             );
-
-        } catch (SQLException e) {
+        } catch (DatabaseException | IllegalArgumentException e) {
             erreur("Chargement des chantiers", e);
         }
     }
 
     @FXML
     public void afficherPointages() {
-        try (Connection c = getConnection()) {
-
-            liste.setAll(pointageDAO.afficherTous(c));
-
-        } catch (SQLException e) {
+        try {
+            liste.setAll(pointageService.afficherTous());
+        } catch (DatabaseException | IllegalArgumentException e) {
             erreur("Chargement des pointages", e);
         }
     }
@@ -137,16 +123,15 @@ public class PointageController {
 
         if (!valider()) return;
 
-        if (SessionManager.getUtilisateur() == null) {
+        if (UserSession.getInstance().getUtilisateur() == null) {
             message("Aucun utilisateur connecté.");
             return;
         }
 
         Pointage p = construirePointage();
 
-        try (Connection c = getConnection()) {
-
-            if (pointageDAO.ajouter(c, p)) {
+        try {
+            if (pointageService.ajouter(p)) {
                 message("Pointage ajouté avec succès.");
                 afficherPointages();
                 viderChamps();
@@ -154,7 +139,7 @@ public class PointageController {
                 message("L'ajout du pointage a échoué.");
             }
 
-        } catch (SQLException e) {
+        } catch (DatabaseException | IllegalArgumentException e) {
             erreur("Ajout du pointage", e);
         }
     }
@@ -172,7 +157,7 @@ public class PointageController {
 
         if (!valider()) return;
 
-        if (SessionManager.getUtilisateur() == null) {
+        if (UserSession.getInstance().getUtilisateur() == null) {
             message("Aucun utilisateur connecté.");
             return;
         }
@@ -180,9 +165,8 @@ public class PointageController {
         Pointage p = construirePointage();
         p.setIdPointage(selection.getIdPointage());
 
-        try (Connection c = getConnection()) {
-
-            if (pointageDAO.modifier(c, p)) {
+        try {
+            if (pointageService.modifier(p)) {
                 message("Pointage modifié avec succès.");
                 afficherPointages();
                 viderChamps();
@@ -190,7 +174,7 @@ public class PointageController {
                 message("La modification a échoué.");
             }
 
-        } catch (SQLException e) {
+        } catch (DatabaseException | IllegalArgumentException e) {
             erreur("Modification du pointage", e);
         }
     }
@@ -220,10 +204,8 @@ public class PointageController {
             return;
         }
 
-        try (Connection c = getConnection()) {
-
-            if (pointageDAO.supprimer(
-                    c, selection.getIdPointage())) {
+        try {
+            if (pointageService.supprimer(selection.getIdPointage())) {
 
                 message("Pointage supprimé avec succès.");
                 afficherPointages();
@@ -233,7 +215,7 @@ public class PointageController {
                 message("La suppression a échoué.");
             }
 
-        } catch (SQLException e) {
+        } catch (DatabaseException | IllegalArgumentException e) {
             erreur("Suppression du pointage", e);
         }
     }
@@ -290,10 +272,10 @@ public class PointageController {
         return new Pointage(
                 ouvrierCombo.getValue().getIdOuvrier(),
                 chantierCombo.getValue(),
-                SessionManager.getUtilisateur().getIdUser(),
+                UserSession.getInstance().getUtilisateur().getIdUser(),
                 datePicker.getValue(),
                 statutCombo.getValue(),
-                new BigDecimal(heuresField.getText().trim())
+                new BigDecimal(heuresField.getText().trim().replace(',', '.'))
         );
     }
 

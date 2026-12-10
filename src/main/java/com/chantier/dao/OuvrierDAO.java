@@ -2,7 +2,10 @@
 package com.chantier.dao;
 
 import com.chantier.model.Ouvrier;
+import com.chantier.model.Qualification;
 import com.chantier.util.DatabaseConnection;
+import com.chantier.util.DatabaseException;
+import com.chantier.util.SqlExceptionHandler;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -16,19 +19,75 @@ import java.util.Map;
 
 public class OuvrierDAO {
     /** Lister les ouvriers disponibles pour les autres modules de l'application. */
-    public List<Ouvrier> afficherTous() throws SQLException {
-        try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
-            return afficherTous(connection);
-        }
+    public List<Ouvrier> afficherTous() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return afficherTous(connection);
+            }
+        });
     }
 
-    // ==========================================
-    // AJOUTER UN OUVRIER
-    // ==========================================
+    public Map<String, Integer> statistiquesParQualification() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return statistiquesParQualification(connection);
+            }
+        });
+    }
 
-    public boolean ajouter(Connection connection, Ouvrier ouvrier)
-            throws SQLException {
+    public Map<String, Integer> statistiquesParChantier() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return statistiquesParChantier(connection);
+            }
+        });
+    }
 
+    public List<Qualification> listerQualifications() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            List<Qualification> qualifications = new ArrayList<>();
+            String sql = "SELECT id_qualification, libelle FROM qualification ORDER BY libelle";
+            try (Connection connection = DatabaseConnection.getInstance().getConnection();
+                 PreparedStatement statement = connection.prepareStatement(sql);
+                 ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    qualifications.add(new Qualification(
+                            resultSet.getInt("id_qualification"),
+                            resultSet.getString("libelle")));
+                }
+            }
+            return qualifications;
+        });
+    }
+
+    public boolean ajouter(Ouvrier ouvrier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return ajouter(connection, ouvrier);
+            }
+        });
+    }
+
+    public boolean modifier(Ouvrier ouvrier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return modifier(connection, ouvrier);
+            }
+        });
+    }
+
+    public boolean supprimer(int idOuvrier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return supprimer(connection, idOuvrier);
+            }
+        });
+    }
+
+    // Ajouter un ouvrier
+    boolean ajouter(Connection connection, Ouvrier ouvrier)
+            throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = """
             INSERT INTO ouvrier
             (nom, prenom, cin, telephone, salaire_jour,
@@ -48,15 +107,13 @@ public class OuvrierDAO {
 
             return ps.executeUpdate() > 0;
         }
+        });
     }
 
-    // ==========================================
-    // AFFICHER TOUS LES OUVRIERS
-    // ==========================================
-
-    public List<Ouvrier> afficherTous(Connection connection)
-            throws SQLException {
-
+    // Afficher tous les ouvriers
+    List<Ouvrier> afficherTous(Connection connection)
+            throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         List<Ouvrier> ouvriers = new ArrayList<>();
 
         String sql = """
@@ -75,15 +132,13 @@ public class OuvrierDAO {
         }
 
         return ouvriers;
+        });
     }
 
-    // ==========================================
-    // MODIFIER UN OUVRIER
-    // ==========================================
-
-    public boolean modifier(Connection connection, Ouvrier ouvrier)
-            throws SQLException {
-
+    // Modifier un ouvrier
+    boolean modifier(Connection connection, Ouvrier ouvrier)
+            throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = """
             UPDATE ouvrier
             SET nom = ?, prenom = ?, cin = ?, telephone = ?,
@@ -104,15 +159,13 @@ public class OuvrierDAO {
 
             return ps.executeUpdate() > 0;
         }
+        });
     }
 
-    // ==========================================
-    // SUPPRIMER UN OUVRIER
-    // ==========================================
-
-    public boolean supprimer(Connection connection, int idOuvrier)
-            throws SQLException {
-
+    // Supprimer un ouvrier
+    boolean supprimer(Connection connection, int idOuvrier)
+            throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = """
             DELETE FROM ouvrier
             WHERE id_ouvrier = ?
@@ -124,15 +177,13 @@ public class OuvrierDAO {
 
             return ps.executeUpdate() > 0;
         }
+        });
     }
 
-    // ==========================================
-    // RECHERCHER PAR CIN
-    // ==========================================
-
-    public Ouvrier rechercherParCIN(Connection connection, String cin)
-            throws SQLException {
-
+    // Rechercher un ouvrier par CIN
+    Ouvrier rechercherParCIN(Connection connection, String cin)
+            throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = """
             SELECT id_ouvrier, nom, prenom, cin, telephone,
                    salaire_jour, id_qualification, actif
@@ -153,6 +204,7 @@ public class OuvrierDAO {
         }
 
         return null;
+        });
     }
 
     // ==========================================
@@ -162,7 +214,8 @@ public class OuvrierDAO {
     public List<Ouvrier> rechercherOuvriers(
             Connection connection,
             String recherche
-    ) throws SQLException {
+    ) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
 
         List<Ouvrier> ouvriers = new ArrayList<>();
 
@@ -194,6 +247,7 @@ public class OuvrierDAO {
         }
 
         return ouvriers;
+        });
     }
 
     // ==========================================
@@ -205,7 +259,8 @@ public class OuvrierDAO {
             Connection connection,
             int idQualification,
             boolean disponiblesSeulement
-    ) throws SQLException {
+    ) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
 
         List<Ouvrier> ouvriers = new ArrayList<>();
 
@@ -243,6 +298,7 @@ public class OuvrierDAO {
         }
 
         return ouvriers;
+        });
     }
 
     // ==========================================
@@ -251,7 +307,8 @@ public class OuvrierDAO {
 
     public Map<String, Integer> statistiquesParQualification(
             Connection connection
-    ) throws SQLException {
+    ) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
 
         Map<String, Integer> statistiques = new HashMap<>();
 
@@ -276,6 +333,7 @@ public class OuvrierDAO {
         }
 
         return statistiques;
+        });
     }
 
     // ==========================================
@@ -284,7 +342,8 @@ public class OuvrierDAO {
 
     public Map<String, Integer> statistiquesParChantier(
             Connection connection
-    ) throws SQLException {
+    ) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
 
         Map<String, Integer> statistiques = new HashMap<>();
 
@@ -310,6 +369,7 @@ public class OuvrierDAO {
         }
 
         return statistiques;
+        });
     }
 
     // ==========================================
@@ -318,11 +378,31 @@ public class OuvrierDAO {
     // ==========================================
 
     public List<Ouvrier> rechercherAvecFiltres(
+            String recherche,
+            int idQualification,
+            boolean disponiblesSeulement,
+            int idChantier,
+            double tauxPresenceMinimum
+    ) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return rechercherAvecFiltres(
+                        connection,
+                        recherche,
+                        idQualification,
+                        disponiblesSeulement,
+                        idChantier,
+                        tauxPresenceMinimum);
+            }
+        });
+    }
+
+    public List<Ouvrier> rechercherAvecFiltres(
             Connection connection,
             String recherche,
             int idQualification,
             boolean disponiblesSeulement
-    ) throws SQLException {
+    ) throws DatabaseException {
 
         return rechercherAvecFiltres(
             connection,
@@ -347,7 +427,8 @@ public class OuvrierDAO {
             boolean disponiblesSeulement,
             int idChantier,
             double tauxPresenceMinimum
-    ) throws SQLException {
+    ) throws DatabaseException {
+            return SqlExceptionHandler.call(() -> {
 
         List<Ouvrier> ouvriers = new ArrayList<>();
 
@@ -449,6 +530,7 @@ public class OuvrierDAO {
         }
 
         return ouvriers;
+        });
     }
 
     // ==========================================

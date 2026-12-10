@@ -4,6 +4,8 @@ import com.chantier.model.Chantier;
 import com.chantier.model.Ouvrier;
 import com.chantier.service.dto.AvancementParChantier;
 import com.chantier.util.DatabaseConnection;
+import com.chantier.util.DatabaseException;
+import com.chantier.util.SqlExceptionHandler;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -19,7 +21,8 @@ import java.util.Map;
 /** Read-only dashboard aggregates and attendance actions. */
 public class DashboardDAO {
 
-    public DashboardSnapshot charger() throws SQLException {
+    public DashboardSnapshot charger() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         List<ProjectSummary> projects = chargerChantiers();
         long activeProjects = compterChantiersActifs();
         int assignedWorkers = compterOuvriersAffectes();
@@ -38,6 +41,7 @@ public class DashboardDAO {
                 lowStock,
                 chargerDepensesParCategorie()
         );
+        });
     }
 
     /**
@@ -49,7 +53,8 @@ public class DashboardDAO {
      * équitable de ces taux par chantier. Les chantiers actifs sans phase
      * apparaissent avec un taux de 0 %.</p>
      */
-    public List<AvancementParChantier> listerAvancementParChantierActif() throws SQLException {
+    public List<AvancementParChantier> listerAvancementParChantierActif() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = """
                 SELECT c.id_chantier, c.nom,
                        COALESCE(ROUND(AVG(ph.avancement_phase)), 0) AS avancement
@@ -78,6 +83,7 @@ public class DashboardDAO {
             }
         }
         return resultats;
+        });
     }
 
     /**
@@ -90,7 +96,8 @@ public class DashboardDAO {
      * @return un map « statut brut → nombre de tâches » (la normalisation des
      *         libellés est déléguée au service de statistiques)
      */
-    public Map<String, Long> compterTachesParStatut() throws SQLException {
+    public Map<String, Long> compterTachesParStatut() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = """
                 SELECT CASE
                            WHEN t.avancement >= 100 THEN 'Terminée'
@@ -112,9 +119,11 @@ public class DashboardDAO {
             }
         }
         return comptes;
+        });
     }
 
-    public List<Ouvrier> listerOuvriersAffectes(int idChantier) throws SQLException {
+    public List<Ouvrier> listerOuvriersAffectes(int idChantier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = """
                 SELECT DISTINCT o.id_ouvrier, o.nom, o.prenom, o.cin, o.telephone,
                        o.salaire_jour, o.id_qualification, o.actif
@@ -141,10 +150,12 @@ public class DashboardDAO {
             }
         }
         return workers;
+        });
     }
 
     public void enregistrerPointage(int idOuvrier, int idChantier, int idUtilisateur,
-                                    String statut, BigDecimal heures) throws SQLException {
+                                    String statut, BigDecimal heures) throws DatabaseException {
+        SqlExceptionHandler.run(() -> {
         String updateSql = """
                 UPDATE pointage
                 SET statut = ?, heures = ?, id_user = ?
@@ -174,6 +185,7 @@ public class DashboardDAO {
                 insert.executeUpdate();
             }
         }
+        });
     }
 
     private List<ProjectSummary> chargerChantiers() throws SQLException {

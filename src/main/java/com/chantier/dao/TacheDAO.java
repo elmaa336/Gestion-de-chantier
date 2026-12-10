@@ -2,6 +2,8 @@ package com.chantier.dao;
 
 import com.chantier.model.Tache;
 import com.chantier.util.DatabaseConnection;
+import com.chantier.util.DatabaseException;
+import com.chantier.util.SqlExceptionHandler;
 
 import java.sql.Connection;
 import java.sql.Date;
@@ -16,7 +18,8 @@ import java.util.List;
 
 /** Accès JDBC aux tâches et à leurs ouvriers responsables. */
 public class TacheDAO {
-    public List<Tache> listerParPhase(int idPhase) throws SQLException {
+    public List<Tache> listerParPhase(int idPhase) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = """
                 SELECT t.*, CONCAT_WS(' ', o.prenom, o.nom) AS nom_responsable
                 FROM tache t
@@ -37,44 +40,38 @@ public class TacheDAO {
             }
         }
         return taches;
+        });
     }
 
     /**
-     * Liste toutes les tâches d'un chantier en une seule jointure.
-     *
-     * <p>Optimisation (itération 3, évolution 4) : remplace le motif N+1
-     * consistant à appeler {@link #listerParPhase(int)} une fois par phase.
-     * Une seule requête paramétrée ramène les tâches du chantier avec le
-     * nom du responsable ; le regroupement par phase se fait en mémoire.</p>
-     *
-     * @param idChantier identifiant du chantier
-     * @return les tâches du chantier, triées par phase puis par échéance
+     * Liste les tâches d'un chantier en une seule jointure, sans requête par phase.
      */
-    public List<Tache> listerParChantier(int idChantier) throws SQLException {
-        String sql = """
-                SELECT t.*, CONCAT_WS(' ', o.prenom, o.nom) AS nom_responsable
-                FROM tache t
-                JOIN phase p ON p.id_phase = t.id_phase
-                LEFT JOIN ouvrier o
-                    ON o.id_ouvrier = t.id_ouvrier_responsable
-                WHERE p.id_chantier = ?
-                ORDER BY p.ordre, p.id_phase, t.date_fin_prevue, t.id_tache
-                """;
-
-        List<Tache> taches = new ArrayList<>();
-        try (Connection connection = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, idChantier);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                while (resultSet.next()) {
-                    taches.add(map(resultSet));
+    public List<Tache> listerParChantier(int idChantier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            String sql = """
+                    SELECT t.*, CONCAT_WS(' ', o.prenom, o.nom) AS nom_responsable
+                    FROM tache t
+                    JOIN phase p ON p.id_phase = t.id_phase
+                    LEFT JOIN ouvrier o ON o.id_ouvrier = t.id_ouvrier_responsable
+                    WHERE p.id_chantier = ?
+                    ORDER BY p.ordre, p.id_phase, t.date_fin_prevue, t.id_tache
+                    """;
+            List<Tache> taches = new ArrayList<>();
+            try (Connection connection = DatabaseConnection.getInstance().getConnection();
+                 PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setInt(1, idChantier);
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    while (resultSet.next()) {
+                        taches.add(map(resultSet));
+                    }
                 }
             }
-        }
-        return taches;
+            return taches;
+        });
     }
 
-    public int compterParChantier(int idChantier) throws SQLException {
+    public int compterParChantier(int idChantier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = """
                 SELECT COUNT(*)
                 FROM tache t
@@ -90,9 +87,11 @@ public class TacheDAO {
                 return resultSet.getInt(1);
             }
         }
+        });
     }
 
-    public void ajouter(Tache tache) throws SQLException {
+    public void ajouter(Tache tache) throws DatabaseException {
+        SqlExceptionHandler.run(() -> {
         String sql = """
                 INSERT INTO tache (
                     id_phase,
@@ -114,14 +113,17 @@ public class TacheDAO {
             bind(statement, tache);
             statement.executeUpdate();
             try (ResultSet keys = statement.getGeneratedKeys()) {
-                if (keys.next()) {
-                    tache.setIdTache(keys.getInt(1));
+                if (!keys.next()) {
+                    throw new DatabaseException("La création de la tâche a échoué, aucun identifiant n'a été généré.");
                 }
+                tache.setIdTache(keys.getInt(1));
             }
         }
+        });
     }
 
-    public boolean modifier(Tache tache) throws SQLException {
+    public boolean modifier(Tache tache) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String sql = """
                 UPDATE tache
                 SET id_ouvrier_responsable = ?,
@@ -147,9 +149,11 @@ public class TacheDAO {
             statement.setInt(9, tache.getIdPhase());
             return statement.executeUpdate() > 0;
         }
+        });
     }
 
-    public boolean supprimer(int idTache) throws SQLException {
+    public boolean supprimer(int idTache) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         try (Connection connection = DatabaseConnection.getInstance().getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "DELETE FROM tache WHERE id_tache = ?"
@@ -157,13 +161,15 @@ public class TacheDAO {
             statement.setInt(1, idTache);
             return statement.executeUpdate() > 0;
         }
+        });
     }
 
     public boolean modifierAvancement(
             Tache tache,
             Integer idUtilisateur,
             String commentaire
-    ) throws SQLException {
+    ) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
         String lireAvancement =
                 "SELECT avancement FROM tache WHERE id_tache = ? FOR UPDATE";
         String mettreAJour = """
@@ -227,11 +233,20 @@ public class TacheDAO {
                 connection.commit();
                 return true;
             } catch (SQLException | RuntimeException exception) {
-                connection.rollback();
+                rollback(connection, exception);
                 throw exception;
             } finally {
                 connection.setAutoCommit(autoCommitInitial);
             }
+        }
+        });
+    }
+
+    private void rollback(Connection connection, Exception failure) {
+        try {
+            connection.rollback();
+        } catch (SQLException rollbackFailure) {
+            failure.addSuppressed(rollbackFailure);
         }
     }
 

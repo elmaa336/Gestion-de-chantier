@@ -1,17 +1,19 @@
 package com.chantier.controller;
 
 import com.chantier.MainApp;
-import com.chantier.dao.UtilisateurDAO;
 import com.chantier.model.Utilisateur;
-import com.chantier.util.SessionManager;
+import com.chantier.service.UtilisateurService;
+import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.shape.SVGPath;
 
 import java.io.IOException;
-import java.sql.SQLException;
 
 /** Handles the login form and authenticated view transition. */
 public class LoginController {
@@ -28,9 +30,15 @@ public class LoginController {
     private Button togglePasswordBtn;
 
     @FXML
+    private HBox passwordInput;
+
+    @FXML
+    private SVGPath passwordEyeSlash;
+
+    @FXML
     private Label errorLabel;
 
-    private final UtilisateurDAO utilisateurDAO = new UtilisateurDAO();
+    private final UtilisateurService utilisateurService = new UtilisateurService();
     private boolean passwordVisible;
 
     @FXML
@@ -50,6 +58,7 @@ public class LoginController {
         passwordField.setManaged(!passwordVisible);
         visiblePasswordField.setVisible(passwordVisible);
         visiblePasswordField.setManaged(passwordVisible);
+        passwordEyeSlash.setVisible(passwordVisible);
         togglePasswordBtn.setAccessibleText(
                 passwordVisible ? "Masquer le mot de passe" : "Afficher le mot de passe");
 
@@ -64,6 +73,7 @@ public class LoginController {
 
     @FXML
     private void handleLogin() {
+        UserSession.getInstance().clear();
         hideError();
         String login = usernameField.getText().trim();
         String password = passwordField.getText();
@@ -73,7 +83,7 @@ public class LoginController {
         }
 
         try {
-            Utilisateur utilisateur = utilisateurDAO.authentifier(login, password);
+            Utilisateur utilisateur = utilisateurService.authentifier(login, password);
             if (utilisateur == null) {
                 showError("Identifiant ou mot de passe incorrect.");
                 passwordField.clear();
@@ -81,12 +91,17 @@ public class LoginController {
                 return;
             }
 
-            SessionManager.setUtilisateur(utilisateur);
+            String roleName = utilisateurService.nomRole(utilisateur.getIdRole());
+            if (roleName == null || roleName.isBlank()) {
+                showError("Le rôle associé à ce compte est introuvable.");
+                return;
+            }
+            UserSession.getInstance().setUtilisateur(utilisateur, roleName);
             MainApp.showMainView();
-        } catch (SQLException e) {
-            showError("Connexion à la base de données impossible : " + e.getMessage());
+        } catch (DatabaseException e) {
+            showError(e.getMessage());
         } catch (IOException e) {
-            SessionManager.clear();
+            UserSession.getInstance().clear();
             showError("Impossible d'ouvrir l'application : " + e.getMessage());
         }
     }

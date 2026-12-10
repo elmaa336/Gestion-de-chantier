@@ -20,7 +20,7 @@ class UtilisateurDAOTest {
     private final UtilisateurDAO utilisateurDAO = new UtilisateurDAO();
 
     @Test
-    void authenticatesSeededAdmin() throws SQLException {
+    void authenticatesSeededAdmin() throws Exception {
         Utilisateur utilisateur = utilisateurDAO.authentifier("admin", "admin123");
 
         assertNotNull(utilisateur);
@@ -28,12 +28,12 @@ class UtilisateurDAOTest {
     }
 
     @Test
-    void rejectsInvalidCredentials() throws SQLException {
+    void rejectsInvalidCredentials() throws Exception {
         assertNull(utilisateurDAO.authentifier("admin", "wrong-password"));
     }
 
     @Test
-    void completesCrudCycle() throws SQLException {
+    void completesCrudCycle() throws Exception {
         int adminRoleId = findAdminRoleId();
         String login = "dao-test-" + UUID.randomUUID();
         Utilisateur utilisateur = new Utilisateur("DAO Test", login, "temporary-password", adminRoleId, true);

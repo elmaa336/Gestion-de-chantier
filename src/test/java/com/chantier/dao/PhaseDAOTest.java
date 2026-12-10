@@ -2,11 +2,11 @@ package com.chantier.dao;
 
 import com.chantier.model.Chantier;
 import com.chantier.model.Phase;
+import com.chantier.util.DatabaseException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -26,7 +26,7 @@ class PhaseDAOTest {
 
     @Test
     @DisplayName("CRUD complet d'une phase : création, lecture, modification, suppression")
-    void testCrudPhase() throws SQLException {
+    void testCrudPhase() throws DatabaseException {
         // Amorcage : un chantier dédié sert de parent aux phases de test.
         Chantier chantier = new Chantier(
                 "Chantier Test Phases",
@@ -83,7 +83,7 @@ class PhaseDAOTest {
 
     @Test
     @DisplayName("Les phases sont retournées ordonnées par rang puis identifiant")
-    void testOrdreDesPhases() throws SQLException {
+    void testOrdreDesPhases() throws DatabaseException {
         Chantier chantier = new Chantier(
                 "Chantier Test Ordre Phases", "Client Ordre", "Marrakech",
                 BigDecimal.ZERO, "En cours", null, null, null, null);

@@ -39,8 +39,25 @@
 
                 <Region HBox.hgrow="ALWAYS"/>
 
+                <Button accessibleText="Notifications"
+                        onAction="#handleNotifications"
+                        styleClass="notification-button">
+                    <graphic>
+                        <SVGPath styleClass="header-icon"
+                                 content="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
+                    </graphic>
+                </Button>
+
+                <Label fx:id="userAvatarLabel"
+                       text="MO"
+                       styleClass="top-avatar"/>
+
                 <Label fx:id="userInfoLabel"
                        styleClass="user-chip"/>
+
+                <Button text="+ Nouveau chantier"
+                        onAction="#handleNewChantier"
+                        styleClass="btn-accent new-project-button"/>
 
                 <Button text="Déconnexion"
                         onAction="#handleLogout"
@@ -146,11 +163,23 @@
                              scaleY="0.82"/>
                 </graphic>
             </Button>
-
-            <Label text="ADMINISTRATION"
+            <Button text="Rapports / Synthèse"
+                    onAction="#handleNavigation"
+                    maxWidth="Infinity"
+                    styleClass="nav-item"
+                    userData="rapports">
+            <graphic>
+                <SVGPath styleClass="nav-icon"
+                         content="M4 19V5M4 19h17M8 15v-4M13 15V7M18 15V4"
+                         scaleX="0.82" scaleY="0.82"/>
+            </graphic>
+            </Button>
+            <Label fx:id="administrationSectionLabel"
+                   text="ADMINISTRATION"
                    styleClass="sidebar-section-label"/>
 
-            <Button text="Utilisateurs"
+            <Button fx:id="userNavigationButton"
+                    text="Utilisateurs"
                     onAction="#handleNavigation"
                     maxWidth="Infinity"
                     styleClass="nav-item"
@@ -164,6 +193,30 @@
             </Button>
 
             <Region VBox.vgrow="ALWAYS"/>
+
+            <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="sidebar-profile">
+                <Label fx:id="sidebarAvatarLabel"
+                       text="MO"
+                       styleClass="sidebar-avatar"/>
+                <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                    <Label fx:id="sidebarProfileName"
+                           text="Utilisateur"
+                           styleClass="sidebar-profile-name"/>
+                    <Label fx:id="sidebarProfileRole"
+                           text="Session"
+                           styleClass="sidebar-profile-role"/>
+                </VBox>
+                <Button accessibleText="Déconnexion"
+                        onAction="#handleLogout"
+                        styleClass="sidebar-logout">
+                    <graphic>
+                        <SVGPath styleClass="sidebar-action-icon"
+                                 content="M10 17l5-5-5-5M15 12H3M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"
+                                 scaleX="0.78"
+                                 scaleY="0.78"/>
+                    </graphic>
+                </Button>
+            </HBox>
 
         </VBox>
     </left>

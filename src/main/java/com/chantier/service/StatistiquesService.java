@@ -1,13 +1,15 @@
 package com.chantier.service;
 
 import com.chantier.dao.DashboardDAO;
+import com.chantier.dao.OuvrierDAO;
+import com.chantier.dao.PointageDAO;
 import com.chantier.model.Phase;
 import com.chantier.service.dto.AvancementParChantier;
 import com.chantier.service.dto.RepartitionStatut;
 import com.chantier.service.dto.TableauBordStatistiques;
+import com.chantier.util.DatabaseException;
 import javafx.concurrent.Task;
 
-import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,6 +35,20 @@ public final class StatistiquesService {
             List.of("À faire", "En cours", "Terminée", "En retard");
 
     private final DashboardDAO dashboardDAO = new DashboardDAO();
+    private final OuvrierDAO ouvrierDAO = new OuvrierDAO();
+    private final PointageDAO pointageDAO = new PointageDAO();
+
+    public Map<String, Integer> statistiquesParQualification() throws DatabaseException {
+        return ouvrierDAO.statistiquesParQualification();
+    }
+
+    public Map<String, Integer> statistiquesParChantier() throws DatabaseException {
+        return ouvrierDAO.statistiquesParChantier();
+    }
+
+    public Map<String, Integer> statistiquesPointagesParStatut() throws DatabaseException {
+        return pointageDAO.statistiquesParStatut();
+    }
 
     /**
      * Construit la tâche asynchrone de chargement des statistiques du tableau de bord.
@@ -44,7 +60,7 @@ public final class StatistiquesService {
     public Task<TableauBordStatistiques> chargerStatistiques() {
         return new Task<>() {
             @Override
-            protected TableauBordStatistiques call() throws SQLException {
+            protected TableauBordStatistiques call() throws DatabaseException {
                 List<AvancementParChantier> avancements =
                         dashboardDAO.listerAvancementParChantierActif();
                 Map<String, Long> comptesBruts = dashboardDAO.compterTachesParStatut();

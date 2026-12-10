@@ -101,6 +101,12 @@ public final class DialogueConfirmationSuppression {
                         + "Cette opération est irréversible.");
     }
 
+    public static boolean estConfirmee(Optional<ButtonType> reponse) {
+        return reponse
+                .map(bouton -> bouton.getButtonData() == ButtonBar.ButtonData.OK_DONE)
+                .orElse(false);
+    }
+
     /** Met en scène la boîte de dialogue de confirmation et retourne le choix. */
     private static Optional<ButtonType> afficherConfirmation(
             String titre, String entete, String message) {

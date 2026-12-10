@@ -6,9 +6,8 @@
 
 <BorderPane xmlns="http://javafx.com/javafx/21"
             xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="com.chantier.controller.OuvrierController"
-            styleClass="root"
-            stylesheets="@style.css">
+fx:controller="com.chantier.controller.OuvrierController"
+styleClass="root">
 
     <top>
         <VBox spacing="6" styleClass="content-area">
@@ -89,7 +88,8 @@
                                     styleClass="btn-primary"/>
                             <Button text="Modifier" onAction="#modifierOuvrier"
                                     styleClass="btn-secondary"/>
-                            <Button text="Supprimer" onAction="#supprimerOuvrier"
+                            <Button fx:id="deleteButton" text="Supprimer"
+                                    onAction="#supprimerOuvrier"
                                     styleClass="btn-danger-ghost"/>
                             <Button text="Vider" onAction="#viderChamps"
                                     styleClass="btn-secondary"/>
@@ -102,6 +102,10 @@
                             <Label text="Liste des ouvriers"
                                    styleClass="section-title"/>
                             <Region HBox.hgrow="ALWAYS"/>
+                            <TextField fx:id="searchField"
+                                       promptText="Rechercher un ouvrier…"
+                                       styleClass="form-input"
+                                       prefWidth="240"/>
                             <Label text="Gestion de la main-d'œuvre"
                                    styleClass="page-subtitle"/>
                         </HBox>

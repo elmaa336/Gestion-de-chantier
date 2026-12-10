@@ -1,16 +1,13 @@
 
 package com.chantier.controller;
 
-import com.chantier.dao.OuvrierDAO;
-import com.chantier.dao.PointageDAO;
-import com.chantier.util.DatabaseConnection;
+import com.chantier.service.StatistiquesService;
+import com.chantier.util.DatabaseException;
 
 import javafx.fxml.FXML;
 import javafx.scene.chart.BarChart;
 import javafx.scene.chart.XYChart;
 
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.util.Map;
 
 public class StatisticsController {
@@ -24,8 +21,7 @@ public class StatisticsController {
     @FXML
     private BarChart<String, Number> chantierChart;
 
-    private final OuvrierDAO ouvrierDAO = new OuvrierDAO();
-    private final PointageDAO pointageDAO = new PointageDAO();
+    private final StatistiquesService statistiquesService = new StatistiquesService();
 
     @FXML
     public void initialize() {
@@ -42,11 +38,9 @@ public class StatisticsController {
 
         series.setName("Nombre d'ouvriers");
 
-        try (Connection connection =
-                     DatabaseConnection.getInstance().getConnection()) {
-
+        try {
             Map<String, Integer> statistiques =
-                    ouvrierDAO.statistiquesParQualification(connection);
+                    statistiquesService.statistiquesParQualification();
 
             statistiques.forEach((qualification, total) ->
                     series.getData().add(
@@ -56,8 +50,8 @@ public class StatisticsController {
 
             qualificationChart.getData().add(series);
 
-        } catch (SQLException e) {
-            e.printStackTrace();
+        } catch (DatabaseException e) {
+            afficherErreur("Chargement des statistiques par qualification", e);
         }
     }
 
@@ -69,11 +63,9 @@ public class StatisticsController {
 
         series.setName("Nombre de pointages");
 
-        try (Connection connection =
-                     DatabaseConnection.getInstance().getConnection()) {
-
+        try {
             Map<String, Integer> statistiques =
-                    pointageDAO.statistiquesParStatut(connection);
+                    statistiquesService.statistiquesPointagesParStatut();
 
             statistiques.forEach((statut, total) ->
                     series.getData().add(
@@ -83,8 +75,8 @@ public class StatisticsController {
 
             pointageChart.getData().add(series);
 
-        } catch (SQLException e) {
-            e.printStackTrace();
+        } catch (DatabaseException e) {
+            afficherErreur("Chargement des statistiques de pointage", e);
         }
     }
 
@@ -96,11 +88,9 @@ public class StatisticsController {
 
         series.setName("Ouvriers affectés");
 
-        try (Connection connection =
-                     DatabaseConnection.getInstance().getConnection()) {
-
+        try {
             Map<String, Integer> statistiques =
-                    ouvrierDAO.statistiquesParChantier(connection);
+                    statistiquesService.statistiquesParChantier();
 
             statistiques.forEach((chantier, total) ->
                     series.getData().add(
@@ -110,8 +100,15 @@ public class StatisticsController {
 
             chantierChart.getData().add(series);
 
-        } catch (SQLException e) {
-            e.printStackTrace();
+        } catch (DatabaseException e) {
+            afficherErreur("Chargement des statistiques par chantier", e);
         }
+    }
+
+    private void afficherErreur(String titre, DatabaseException exception) {
+        new javafx.scene.control.Alert(
+                javafx.scene.control.Alert.AlertType.ERROR,
+                titre + " : " + exception.getMessage()
+        ).showAndWait();
     }
 }

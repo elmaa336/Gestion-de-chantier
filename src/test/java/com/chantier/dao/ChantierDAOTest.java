@@ -4,7 +4,6 @@ import com.chantier.model.Chantier;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -15,7 +14,7 @@ class ChantierDAOTest {
     private final ChantierDAO chantierDAO = new ChantierDAO();
 
     @Test
-    void testCrudChantier() throws SQLException {
+    void testCrudChantier() throws Exception {
         // 1. Ajout
         Chantier chantier = new Chantier(
                 "Chantier Test Villa",

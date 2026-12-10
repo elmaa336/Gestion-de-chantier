@@ -4,11 +4,11 @@ import com.chantier.model.Chantier;
 import com.chantier.model.Phase;
 import com.chantier.model.Tache;
 import com.chantier.model.TacheHistorique;
+import com.chantier.util.DatabaseException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -30,7 +30,7 @@ class TacheDAOTest {
 
     @Test
     @DisplayName("CRUD complet d'une tâche : création, lecture, modification, suppression")
-    void testCrudTache() throws SQLException {
+    void testCrudTache() throws DatabaseException {
         // Amorcage : un chantier dédié sert de parent à la phase de test.
         Chantier chantier = new Chantier(
                 "Chantier Test Tâches",
@@ -91,7 +91,7 @@ class TacheDAOTest {
 
     @Test
     @DisplayName("Les tâches sont triées par échéance, puis par phase dans listerParChantier")
-    void testOrdreDesTaches() throws SQLException {
+    void testOrdreDesTaches() throws DatabaseException {
         Chantier chantier = new Chantier(
                 "Chantier Test Ordre Tâches", "Client Ordre", "Marrakech",
                 BigDecimal.ZERO, "En cours", null, null, null, null);
@@ -131,7 +131,7 @@ class TacheDAOTest {
 
     @Test
     @DisplayName("La mise à jour de l'avancement journalise l'historique de la tâche")
-    void testHistoriqueAvancement() throws SQLException {
+    void testHistoriqueAvancement() throws DatabaseException {
         // Amorcage : chantier et phase dédiés à l'historique de test.
         Chantier chantier = new Chantier(
                 "Chantier Test Historique", "Client Historique", "Rabat",

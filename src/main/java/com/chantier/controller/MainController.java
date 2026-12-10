@@ -1,22 +1,22 @@
 package com.chantier.controller;
 
 import com.chantier.MainApp;
-import com.chantier.dao.DashboardDAO;
-import com.chantier.dao.UtilisateurDAO;
 import com.chantier.model.Chantier;
 import com.chantier.model.Ouvrier;
 import com.chantier.model.Utilisateur;
+import com.chantier.service.DashboardService;
 import com.chantier.service.StatistiquesService;
-import com.chantier.service.dto.AvancementParChantier;
-import com.chantier.service.dto.RepartitionStatut;
+import com.chantier.service.UtilisateurService;
 import com.chantier.service.dto.TableauBordStatistiques;
 import com.chantier.util.BusEvenementsDonnees;
-import com.chantier.util.DatabaseConnection;
-import com.chantier.util.SessionManager;
+import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
 import com.chantier.stock.view.StockView;
 import com.chantier.stock.view.MaterielView;
 import com.chantier.stock.view.DepensesView;
 import com.chantier.stock.view.Ui;
+import com.chantier.view.TableContextMenuSupport;
+import com.chantier.view.ToastNotification;
 import com.chantier.view.chart.BarreAvancementChantiers;
 import com.chantier.view.chart.PieChartStatutsTaches;
 
@@ -62,7 +62,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.SVGPath;
 import javafx.util.Duration;
@@ -73,10 +72,6 @@ import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -91,17 +86,35 @@ public class MainController {
     private Label userInfoLabel;
 
     @FXML
+    private Label userAvatarLabel;
+
+    @FXML
+    private Label sidebarAvatarLabel;
+
+    @FXML
+    private Label sidebarProfileName;
+
+    @FXML
+    private Label sidebarProfileRole;
+
+    @FXML
     private Label pageBreadcrumbLabel;
 
     @FXML
     private VBox sidebarNav;
 
     @FXML
+    private Label administrationSectionLabel;
+
+    @FXML
+    private Button userNavigationButton;
+
+    @FXML
     private StackPane contentArea;
 
-    private final UtilisateurDAO utilisateurDAO = new UtilisateurDAO();
+    private final UtilisateurService utilisateurService = new UtilisateurService();
 
-    private final DashboardDAO dashboardDAO = new DashboardDAO();
+    private final DashboardService dashboardService = new DashboardService();
 
     // ——— Itération 3 : statistiques et graphiques du tableau de bord ———
 
@@ -146,32 +159,23 @@ public class MainController {
     @FXML
     private void initialize() {
 
-        sessionUtilisateur = SessionManager.getUtilisateur();
+        UserSession userSession = UserSession.getInstance();
+        sessionUtilisateur = userSession.getUtilisateur();
+        sessionRole = userSession.getRoleName() == null
+                ? "Rôle inconnu"
+                : userSession.getRoleName();
 
         if (sessionUtilisateur == null) {
             userInfoLabel.setText("Session non authentifiée");
         } else {
-            try {
-                sessionRole = findRoleName(
-                        sessionUtilisateur.getIdRole()
-                );
-            } catch (SQLException e) {
-                sessionRole = "Rôle indisponible";
-                userInfoLabel.setText(
-                        sessionUtilisateur.getNom()
-                                + " · Rôle indisponible : "
-                                + e.getMessage()
-                );
-            }
-
-            if (!"Rôle indisponible".equals(sessionRole)) {
-                userInfoLabel.setText(
-                        sessionUtilisateur.getNom()
-                                + " · " + sessionRole
-                );
-            }
+            userInfoLabel.setText(sessionUtilisateur.getNom() + " · " + sessionRole);
+            sidebarProfileName.setText(sessionUtilisateur.getNom());
+            sidebarProfileRole.setText(sessionRole);
+            userAvatarLabel.setText(initialsFor(sessionUtilisateur.getNom()));
+            sidebarAvatarLabel.setText(initialsFor(sessionUtilisateur.getNom()));
         }
 
+        applyRoleBasedNavigation();
         // Itération 3 : rafraîchissement temps réel des graphiques du tableau de bord.
         BusEvenementsDonnees.getInstance().abonner(abonneGraphiques);
 
@@ -192,7 +196,7 @@ public class MainController {
     @FXML
     private void handleLogout() {
 
-        SessionManager.clear();
+        UserSession.getInstance().clear();
 
         try {
             MainApp.showLoginView();
@@ -211,17 +215,22 @@ public class MainController {
     @FXML
     private void handleNotifications() {
         try {
-            long count = dashboardDAO.charger().criticalMaterials();
-            showInfo("Notifications", count == 0
+            long count = dashboardService.charger().criticalMaterials();
+            ToastNotification.show(contentArea, count == 0
                     ? "Aucune alerte de stock critique."
                     : count + " article(s) ont atteint leur seuil minimum de stock.");
-        } catch (SQLException | RuntimeException e) {
-            showInfo("Notifications", "Impossible de charger les alertes : " + e.getMessage());
+        } catch (DatabaseException | RuntimeException e) {
+            showUserError("Notifications indisponibles", e.getMessage());
         }
     }
 
     private void navigateTo(String route) {
+        if ("users".equals(route) && !UserSession.getInstance().isAdmin()) {
+            showInfo("Accès refusé", "La gestion des utilisateurs est réservée aux administrateurs.");
+            return;
+        }
 
+        applyRoleBasedNavigation();
         setActiveNavigation(route);
 
         pageBreadcrumbLabel.setText(
@@ -237,6 +246,7 @@ public class MainController {
             case "statistics" -> showStatistics();
             case "materiaux" -> showStockEtMateriel();
             case "depenses" -> showDepenses();
+            case "rapports" -> showRapports();
             default -> showPlaceholder(route);
         }
     }
@@ -286,9 +296,6 @@ public class MainController {
             contentArea.getChildren().setAll(view);
 
         } catch (IOException | RuntimeException e) {
-
-            e.printStackTrace();
-
             Alert alert = new Alert(Alert.AlertType.ERROR);
             applyWorkspaceDialogTheme(alert);
             alert.setTitle("Erreur");
@@ -313,29 +320,15 @@ public class MainController {
             contentArea.getChildren().setAll(view);
     
         
-        } catch (Exception e) {
-                java.io.StringWriter sw = new java.io.StringWriter();
-                e.printStackTrace(new java.io.PrintWriter(sw));
-            
-                Alert alert = new Alert(Alert.AlertType.ERROR);
-                applyWorkspaceDialogTheme(alert);
-                alert.setTitle("Erreur");
-                alert.setHeaderText("Impossible d'ouvrir Gestion des dépenses");
-                Throwable cause = e;
-while (cause.getCause() != null) {
-    cause = cause.getCause();
-}
-
-alert.setContentText(
-    e.getClass().getSimpleName() + "\n" +
-    e.getMessage() + "\n\nCAUSE:\n" +
-    cause.getClass().getSimpleName() + " : " +
-    cause.getMessage()
-);
-                alert.getDialogPane().setPrefWidth(700);
-                alert.showAndWait();
-            }
+        } catch (IOException | RuntimeException e) {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            applyWorkspaceDialogTheme(alert);
+            alert.setTitle("Erreur");
+            alert.setHeaderText("Impossible d'ouvrir Gestion des dépenses");
+            alert.setContentText(e.getMessage());
+            alert.showAndWait();
         }
+    }
     private void showChantiers() {
 
         try {
@@ -351,14 +344,28 @@ alert.setContentText(
 
         } catch (IOException | RuntimeException e) {
 
-            e.printStackTrace();
-
             Alert alert = new Alert(Alert.AlertType.ERROR);
             applyWorkspaceDialogTheme(alert);
             alert.setTitle("Erreur");
             alert.setHeaderText(
                     "Impossible d'ouvrir Gestion des chantiers"
             );
+            alert.setContentText(e.getMessage());
+            alert.showAndWait();
+        }
+    }
+
+    private void showRapports() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource(
+                    "/com/chantier/view/fxml/RapportView.fxml"));
+            Parent view = loader.load();
+            contentArea.getChildren().setAll(view);
+        } catch (IOException | RuntimeException e) {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            applyWorkspaceDialogTheme(alert);
+            alert.setTitle("Rapports");
+            alert.setHeaderText("Impossible d'ouvrir la synthèse des chantiers");
             alert.setContentText(e.getMessage());
             alert.showAndWait();
         }
@@ -380,9 +387,8 @@ alert.setContentText(
 
         } catch (IOException | RuntimeException e) {
 
-            e.printStackTrace();
-
             Alert alert = new Alert(Alert.AlertType.ERROR);
+            applyWorkspaceDialogTheme(alert);
             alert.setTitle("Erreur");
             alert.setHeaderText(
                     "Impossible d'ouvrir Gestion des pointages"
@@ -406,12 +412,12 @@ alert.setContentText(
             contentArea.getChildren().setAll(view);
 
         } catch (IOException | RuntimeException e) {
-
-            e.printStackTrace();
-
-            showPlaceholder(
-                    "Erreur lors du chargement des statistiques"
-            );
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            applyWorkspaceDialogTheme(alert);
+            alert.setTitle("Statistiques");
+            alert.setHeaderText("Impossible de charger les statistiques");
+            alert.setContentText(e.getMessage());
+            alert.showAndWait();
         }
     }
 
@@ -470,6 +476,7 @@ alert.setContentText(
             case "pointages" -> "Équipes / Pointages";
             case "materiaux" -> "Ressources / Matériel & Stocks";
             case "depenses" -> "Finances / Dépenses";
+            case "rapports" -> "Finances / Rapports & Synthèse";
             case "statistics" -> "Analyse / Statistiques";
             default -> "Tableau de bord";
         };
@@ -480,11 +487,11 @@ alert.setContentText(
     // =========================================================
 
     private void showDashboard() {
-        DashboardDAO.DashboardSnapshot data = null;
+        DashboardService.DashboardSnapshot data = null;
         String loadError = null;
         try {
-            data = dashboardDAO.charger();
-        } catch (SQLException | RuntimeException e) {
+            data = dashboardService.charger();
+        } catch (DatabaseException | RuntimeException e) {
             loadError = "Les données du tableau de bord n'ont pas pu être chargées : " + e.getMessage();
         }
 
@@ -717,7 +724,7 @@ alert.setContentText(
         return card;
     }
 
-    private VBox budgetMetric(DashboardDAO.DashboardSnapshot data) {
+    private VBox budgetMetric(DashboardService.DashboardSnapshot data) {
         VBox card = new VBox(10);
         card.getStyleClass().add("metric-card");
         HBox top = new HBox(10);
@@ -750,7 +757,7 @@ alert.setContentText(
         return card;
     }
 
-    private VBox buildProjectPanel(DashboardDAO.DashboardSnapshot data) {
+    private VBox buildProjectPanel(DashboardService.DashboardSnapshot data) {
         VBox panel = new VBox(14);
         panel.getStyleClass().addAll("panel", "dashboard-panel", "projects-panel");
         HBox header = new HBox(12);
@@ -786,7 +793,7 @@ alert.setContentText(
             rows.add(label, i, 0);
         }
 
-        List<DashboardDAO.ProjectSummary> projects = data == null ? List.of() : data.projects();
+        List<DashboardService.ProjectSummary> projects = data == null ? List.of() : data.projects();
         Runnable refreshRows = () -> renderProjectRows(rows, projects, search.getText(), filter.getValue());
         search.textProperty().addListener((observable, oldValue, newValue) -> refreshRows.run());
         filter.valueProperty().addListener((observable, oldValue, newValue) -> refreshRows.run());
@@ -795,11 +802,11 @@ alert.setContentText(
         return panel;
     }
 
-    private void renderProjectRows(GridPane rows, List<DashboardDAO.ProjectSummary> projects,
+    private void renderProjectRows(GridPane rows, List<DashboardService.ProjectSummary> projects,
                                    String query, String statusFilterValue) {
         rows.getChildren().removeIf(node -> GridPane.getRowIndex(node) != null && GridPane.getRowIndex(node) > 0);
         String normalizedQuery = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        Predicate<DashboardDAO.ProjectSummary> matches = project -> {
+        Predicate<DashboardService.ProjectSummary> matches = project -> {
             Chantier chantier = project.chantier();
             boolean textMatch = chantier.getNom().toLowerCase(Locale.ROOT).contains(normalizedQuery)
                     || (chantier.getClient() != null && chantier.getClient().toLowerCase(Locale.ROOT).contains(normalizedQuery));
@@ -807,7 +814,7 @@ alert.setContentText(
                     || chantier.getEtat().equalsIgnoreCase(statusFilterValue);
             return textMatch && statusMatch;
         };
-        List<DashboardDAO.ProjectSummary> visible = projects.stream().filter(matches).toList();
+        List<DashboardService.ProjectSummary> visible = projects.stream().filter(matches).toList();
         if (visible.isEmpty()) {
             Label empty = new Label(projects.isEmpty() ? "Aucun chantier enregistré." : "Aucun chantier ne correspond à la recherche.");
             empty.getStyleClass().add("empty-dashboard-note");
@@ -815,7 +822,7 @@ alert.setContentText(
             return;
         }
         for (int rowIndex = 0; rowIndex < visible.size(); rowIndex++) {
-            DashboardDAO.ProjectSummary item = visible.get(rowIndex);
+            DashboardService.ProjectSummary item = visible.get(rowIndex);
             Chantier chantier = item.chantier();
             Label name = new Label(chantier.getNom());
             name.getStyleClass().add("project-name");
@@ -862,7 +869,7 @@ alert.setContentText(
         }
     }
 
-    private VBox buildExpensePanel(DashboardDAO.DashboardSnapshot data) {
+    private VBox buildExpensePanel(DashboardService.DashboardSnapshot data) {
         VBox panel = new VBox(12);
         panel.getStyleClass().addAll("panel", "dashboard-panel", "expense-panel");
         Label title = new Label("Répartition des dépenses");
@@ -870,7 +877,7 @@ alert.setContentText(
         Label caption = new Label("Montants enregistrés par catégorie");
         caption.getStyleClass().add("metric-note");
 
-        List<DashboardDAO.ExpenseCategory> expenses = data == null ? List.of() : data.expenses();
+        List<DashboardService.ExpenseCategory> expenses = data == null ? List.of() : data.expenses();
         PieChart chart = new PieChart();
         chart.setLegendVisible(false);
         chart.setLabelsVisible(false);
@@ -879,18 +886,21 @@ alert.setContentText(
         chart.setStartAngle(90);
         chart.setPrefSize(190, 190);
         chart.setMinSize(165, 165);
-        String[] colors = {"#F4F4F5", "#D4D4D8", "#A1A1AA", "#71717A", "#52525B", "#3F3F46"};
-        for (DashboardDAO.ExpenseCategory category : expenses) {
+        String[] sliceStyles = {
+                "expense-slice-sage", "expense-slice-blue", "expense-slice-violet",
+                "expense-slice-amber", "expense-slice-rose", "expense-slice-slate"
+        };
+        for (DashboardService.ExpenseCategory category : expenses) {
             PieChart.Data slice = new PieChart.Data(category.label(), category.amount().doubleValue());
-            int colorIndex = chart.getData().size() % colors.length;
+            String styleClass = sliceStyles[chart.getData().size() % sliceStyles.length];
             slice.nodeProperty().addListener((observable, oldNode, node) -> {
-                if (node != null) node.setStyle("-fx-pie-color: " + colors[colorIndex] + ";");
+                if (node != null) node.getStyleClass().add(styleClass);
             });
             chart.getData().add(slice);
         }
         StackPane chartStack = new StackPane(chart);
         chartStack.getStyleClass().add("expense-chart-wrap");
-        Circle hole = new Circle(44, Color.web("#191A1D"));
+        Circle hole = new Circle(44);
         hole.getStyleClass().add("expense-chart-hole");
         BigDecimal totalExpenses = data == null || data.spent() == null ? BigDecimal.ZERO : data.spent();
         Label chartTotal = new Label(abbreviatedMoney(totalExpenses));
@@ -908,12 +918,14 @@ alert.setContentText(
             legend.getChildren().add(empty);
         } else {
             for (int i = 0; i < expenses.size(); i++) {
-                DashboardDAO.ExpenseCategory category = expenses.get(i);
+                DashboardService.ExpenseCategory category = expenses.get(i);
                 HBox line = new HBox(8);
                 line.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
                 Label swatch = new Label();
                 swatch.getStyleClass().add("expense-legend-swatch");
-                swatch.setStyle("-fx-background-color: " + colors[i % colors.length] + ";");
+                swatch.getStyleClass().add(
+                        sliceStyles[i % sliceStyles.length].replace("expense-slice-", "expense-swatch-")
+                );
                 Label categoryName = new Label(category.label());
                 categoryName.getStyleClass().add("expense-legend-label");
                 Label amount = new Label(percentOf(category.amount(), totalExpenses) + "%");
@@ -927,7 +939,7 @@ alert.setContentText(
         return panel;
     }
 
-    private VBox buildQuickActions(DashboardDAO.DashboardSnapshot data) {
+    private VBox buildQuickActions(DashboardService.DashboardSnapshot data) {
         VBox panel = new VBox(12);
         Label title = new Label("Accès rapides & actions");
         title.getStyleClass().add("section-title");
@@ -976,17 +988,17 @@ alert.setContentText(
         return badge;
     }
 
-    private void openAttendanceDialog(DashboardDAO.DashboardSnapshot data) {
+    private void openAttendanceDialog(DashboardService.DashboardSnapshot data) {
         if (sessionUtilisateur == null) {
-            showInfo("Pointage", "Une session utilisateur est nécessaire pour enregistrer un pointage.");
+            showUserError("Pointage impossible", "Une session utilisateur est nécessaire pour enregistrer un pointage.");
             return;
         }
-        List<DashboardDAO.ProjectSummary> activeProjects = data == null ? List.of() : data.projects().stream()
+        List<DashboardService.ProjectSummary> activeProjects = data == null ? List.of() : data.projects().stream()
                 .filter(project -> project.chantier().getEtat() != null
                         && project.chantier().getEtat().equalsIgnoreCase("En cours"))
                 .toList();
         if (activeProjects.isEmpty()) {
-            showInfo("Pointage", "Aucun chantier en cours n'est disponible pour le pointage.");
+            ToastNotification.show(contentArea, "Aucun chantier en cours n'est disponible pour le pointage.");
             return;
         }
 
@@ -996,12 +1008,12 @@ alert.setContentText(
         ButtonType saveType = new ButtonType("Enregistrer", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(saveType, ButtonType.CANCEL);
 
-        ComboBox<DashboardDAO.ProjectSummary> projectBox = new ComboBox<>(FXCollections.observableArrayList(activeProjects));
+        ComboBox<DashboardService.ProjectSummary> projectBox = new ComboBox<>(FXCollections.observableArrayList(activeProjects));
         projectBox.setConverter(new StringConverter<>() {
-            @Override public String toString(DashboardDAO.ProjectSummary item) {
+            @Override public String toString(DashboardService.ProjectSummary item) {
                 return item == null ? "" : item.chantier().getNom();
             }
-            @Override public DashboardDAO.ProjectSummary fromString(String value) { return null; }
+            @Override public DashboardService.ProjectSummary fromString(String value) { return null; }
         });
         projectBox.setMaxWidth(Double.MAX_VALUE);
         ComboBox<Ouvrier> workerBox = new ComboBox<>();
@@ -1020,15 +1032,15 @@ alert.setContentText(
         hours.setMaxWidth(Double.MAX_VALUE);
 
         Runnable refreshWorkers = () -> {
-            DashboardDAO.ProjectSummary selected = projectBox.getValue();
+            DashboardService.ProjectSummary selected = projectBox.getValue();
             if (selected == null) return;
             try {
                 workerBox.setItems(FXCollections.observableArrayList(
-                        dashboardDAO.listerOuvriersAffectes(selected.chantier().getIdChantier())));
+                        dashboardService.listerOuvriersAffectes(selected.chantier().getIdChantier())));
                 if (!workerBox.getItems().isEmpty()) workerBox.getSelectionModel().selectFirst();
-            } catch (SQLException e) {
+            } catch (DatabaseException e) {
                 workerBox.getItems().clear();
-                showInfo("Pointage", "Impossible de charger les ouvriers affectés : " + e.getMessage());
+                showUserError("Chargement du pointage impossible", e.getMessage());
             }
         };
         projectBox.setOnAction(event -> refreshWorkers.run());
@@ -1056,26 +1068,26 @@ alert.setContentText(
 
         Optional<ButtonType> result = dialog.showAndWait();
         if (result.isPresent() && result.get() == saveType) {
-            DashboardDAO.ProjectSummary project = projectBox.getValue();
+            DashboardService.ProjectSummary project = projectBox.getValue();
             Ouvrier worker = workerBox.getValue();
             if (project == null || worker == null) {
-                showInfo("Pointage", "Choisissez un chantier et un ouvrier affecté.");
+                showUserError("Pointage incomplet", "Choisissez un chantier et un ouvrier affecté.");
                 return;
             }
             try {
-                dashboardDAO.enregistrerPointage(worker.getIdOuvrier(), project.chantier().getIdChantier(),
+                dashboardService.enregistrerPointage(worker.getIdOuvrier(), project.chantier().getIdChantier(),
                         sessionUtilisateur.getIdUser(), statusBox.getValue(), BigDecimal.valueOf(hours.getValue()));
-                showInfo("Pointage enregistré", worker.getNom() + " " + worker.getPrenom()
+                ToastNotification.show(contentArea, "Pointage enregistré pour " + worker.getNom() + " " + worker.getPrenom()
                         + " : " + statusBox.getValue().toLowerCase(Locale.FRENCH) + ".");
                 showDashboard();
-            } catch (SQLException e) {
-                showInfo("Erreur de pointage", e.getMessage());
+            } catch (DatabaseException | IllegalArgumentException e) {
+                showUserError("Erreur de pointage", e.getMessage());
             }
         }
     }
 
     private void showPdfUnavailable() {
-        showInfo("Rapport PDF", "L'export PDF n'est pas encore intégré. Les indicateurs du tableau de bord utilisent les données actuelles de la base.");
+        ToastNotification.show(contentArea, "L'export PDF n'est pas encore intégré.");
     }
 
     private void showInfo(String title, String message) {
@@ -1099,7 +1111,7 @@ alert.setContentText(
         }
     }
 
-    private String presenceBadge(DashboardDAO.DashboardSnapshot data) {
+    private String presenceBadge(DashboardService.DashboardSnapshot data) {
         if (data.assignedWorkers() <= 0) return "Aucun ouvrier affecté";
         int percentage = (int) Math.round(data.presentWorkers() * 100.0 / data.assignedWorkers());
         return percentage + "% présents";
@@ -1179,6 +1191,10 @@ alert.setContentText(
     // =========================================================
 
     private void showUtilisateurs() {
+        if (!UserSession.getInstance().isAdmin()) {
+            showInfo("Accès refusé", "La gestion des utilisateurs est réservée aux administrateurs.");
+            return;
+        }
 
         roleNames.clear();
 
@@ -1215,12 +1231,14 @@ alert.setContentText(
                     "Sélectionnez un compte ou créez-en un."
             );
 
-        } catch (SQLException e) {
+        } catch (DatabaseException e) {
 
-            showDatabaseError(
+            showUserError(
                     "Chargement des utilisateurs impossible",
-                    e
+                    e.getMessage()
             );
+        } catch (SecurityException | IllegalArgumentException e) {
+            showUserError("Chargement des utilisateurs impossible", e.getMessage());
         }
     }
 
@@ -1417,8 +1435,29 @@ alert.setContentText(
                         populateForm(newValue);
                     }
                 });
+        TableContextMenuSupport.install(
+                table,
+                this::showUtilisateurDetails,
+                this::populateForm,
+                utilisateur -> {
+                    selectedUtilisateur = utilisateur;
+                    deleteUtilisateur();
+                },
+                () -> UserSession.getInstance().isAdmin(),
+                () -> UserSession.getInstance().isAdmin()
+        );
 
         return table;
+    }
+
+    private void showUtilisateurDetails(Utilisateur utilisateur) {
+        ToastNotification.show(utilisateurTable,
+                "Nom : " + utilisateur.getNom()
+                        + "\nIdentifiant : " + utilisateur.getLogin()
+                        + "\nRôle : " + roleNames.getOrDefault(
+                                utilisateur.getIdRole(), "Inconnu")
+                        + "\nStatut : " + (utilisateur.isActif() ? "Actif" : "Inactif")
+        );
     }
 
     private VBox createUtilisateurEditor() {
@@ -1527,33 +1566,12 @@ alert.setContentText(
         return group;
     }
 
-    private void loadRoleOptions() throws SQLException {
-
-        String sql =
-                "SELECT id_role, libelle FROM role ORDER BY libelle";
-
+    private void loadRoleOptions() throws DatabaseException {
         List<RoleOption> roles = new ArrayList<>();
-
-        try (
-                Connection connection =
-                        DatabaseConnection.getInstance().getConnection();
-
-                PreparedStatement statement =
-                        connection.prepareStatement(sql);
-
-                ResultSet resultSet = statement.executeQuery()
-        ) {
-
-            while (resultSet.next()) {
-
-                RoleOption role = new RoleOption(
-                        resultSet.getInt("id_role"),
-                        resultSet.getString("libelle")
-                );
-
-                roles.add(role);
-                roleNames.put(role.id(), role.name());
-            }
+        for (Map.Entry<Integer, String> entry : utilisateurService.listerRoles().entrySet()) {
+            RoleOption role = new RoleOption(entry.getKey(), entry.getValue());
+            roles.add(role);
+            roleNames.put(role.id(), role.name());
         }
 
         roleBox.setItems(
@@ -1561,10 +1579,10 @@ alert.setContentText(
         );
     }
 
-    private void refreshUtilisateurs() throws SQLException {
+    private void refreshUtilisateurs() throws DatabaseException {
 
         utilisateurs.setAll(
-                utilisateurDAO.listerTous()
+                utilisateurService.listerTous()
         );
 
         updateUserFilter();
@@ -1627,7 +1645,7 @@ alert.setContentText(
 
             if (creating) {
 
-                utilisateurDAO.ajouter(utilisateur);
+                utilisateurService.ajouter(utilisateur);
 
                 refreshUtilisateurs();
                 clearForm();
@@ -1646,7 +1664,7 @@ alert.setContentText(
                     );
                 }
 
-                if (utilisateurDAO.modifier(utilisateur)) {
+                if (utilisateurService.modifier(utilisateur)) {
 
                     refreshUtilisateurs();
                     clearForm();
@@ -1665,24 +1683,27 @@ alert.setContentText(
                 }
             }
 
-        } catch (SQLException e) {
-
-            showDatabaseError(
-                    creating
-                            ? "Création de l'utilisateur impossible"
+        } catch (DatabaseException | SecurityException | IllegalArgumentException e) {
+            showUserError(
+                    creating ? "Création de l'utilisateur impossible"
                             : "Modification de l'utilisateur impossible",
-                    e
+                    e.getMessage()
             );
         }
     }
 
     private void deleteUtilisateur() {
 
+        if (!UserSession.getInstance().isAdmin()) {
+            showUserError("Accès refusé", "La suppression est réservée aux administrateurs.");
+            return;
+        }
+
         if (selectedUtilisateur == null) {
 
-            setFormFeedback(
-                    "Sélectionnez un utilisateur à supprimer.",
-                    false
+            showUserError(
+                    "Suppression impossible",
+                    "Sélectionnez un utilisateur à supprimer."
             );
 
             return;
@@ -1715,7 +1736,7 @@ alert.setContentText(
         try {
 
             if (
-                    utilisateurDAO.supprimer(
+                    utilisateurService.supprimer(
                             selectedUtilisateur.getIdUser()
                     )
             ) {
@@ -1733,25 +1754,26 @@ alert.setContentText(
                 );
             }
 
-        } catch (SQLException e) {
-
-            showDatabaseError(
-                    "Suppression de l'utilisateur impossible",
-                    e
-            );
+        } catch (DatabaseException | SecurityException | IllegalArgumentException e) {
+            showUserError("Suppression de l'utilisateur impossible", e.getMessage());
         }
     }
 
     private boolean validateForm(boolean passwordRequired) {
 
-        if (
-                nomField.getText().isBlank()
-                        || loginField.getText().isBlank()
-        ) {
+        clearInvalidFormFields();
 
-            setFormFeedback(
-                    "Le nom et l'identifiant sont obligatoires.",
-                    false
+        if (nomField.getText().isBlank()) {
+            invalidField(nomField);
+            showUserError("Informations incomplètes", "Le nom complet est obligatoire.");
+            return false;
+        }
+        if (loginField.getText().isBlank()) {
+            invalidField(loginField);
+
+            showUserError(
+                    "Informations incomplètes",
+                    "L'identifiant est obligatoire."
             );
 
             return false;
@@ -1761,20 +1783,22 @@ alert.setContentText(
                 passwordRequired
                         && passwordField.getText().isBlank()
         ) {
+            invalidField(passwordField);
 
-            setFormFeedback(
-                    "Le mot de passe est obligatoire pour créer un compte.",
-                    false
+            showUserError(
+                    "Informations incomplètes",
+                    "Le mot de passe est obligatoire pour créer un compte."
             );
 
             return false;
         }
 
         if (roleBox.getValue() == null) {
+            invalidField(roleBox);
 
-            setFormFeedback(
-                    "Veuillez sélectionner un rôle.",
-                    false
+            showUserError(
+                    "Rôle manquant",
+                    "Veuillez sélectionner un rôle."
             );
 
             return false;
@@ -1846,6 +1870,7 @@ alert.setContentText(
         );
 
         roleBox.getSelectionModel().clearSelection();
+        clearInvalidFormFields();
         actifCheckBox.setSelected(true);
 
         formModeLabel.setText("Nouvel utilisateur");
@@ -1853,6 +1878,18 @@ alert.setContentText(
         deleteButton.setDisable(true);
 
         setFormFeedback("", false);
+    }
+
+    private void invalidField(javafx.scene.control.Control control) {
+        if (!control.getStyleClass().contains("input-invalid")) control.getStyleClass().add("input-invalid");
+        control.requestFocus();
+    }
+
+    private void clearInvalidFormFields() {
+        if (nomField == null) return;
+        for (javafx.scene.control.Control control : new javafx.scene.control.Control[]{nomField, loginField, passwordField, roleBox}) {
+            control.getStyleClass().remove("input-invalid");
+        }
     }
 
     private void setFormFeedback(
@@ -1879,6 +1916,7 @@ alert.setContentText(
                             ? "feedback-success"
                             : "feedback-danger"
             );
+            if (success) ToastNotification.show(statusLabel, message);
         }
     }
 
@@ -1901,42 +1939,25 @@ alert.setContentText(
         }
     }
 
-    private String findRoleName(int idRole)
-            throws SQLException {
-
-        String sql =
-                "SELECT libelle FROM role WHERE id_role = ?";
-
-        try (
-                Connection connection =
-                        DatabaseConnection.getInstance().getConnection();
-
-                PreparedStatement statement =
-                        connection.prepareStatement(sql)
-        ) {
-
-            statement.setInt(1, idRole);
-            try (
-                    ResultSet resultSet =
-                            statement.executeQuery()
-            ) {
-
-                return resultSet.next()
-                        ? resultSet.getString("libelle")
-                        : "Rôle inconnu";
-            }
-        }
+    private void applyRoleBasedNavigation() {
+        boolean admin = UserSession.getInstance().isAdmin();
+        userNavigationButton.setVisible(admin);
+        userNavigationButton.setManaged(admin);
+        administrationSectionLabel.setVisible(admin);
+        administrationSectionLabel.setManaged(admin);
     }
 
-    private void showDatabaseError(
-            String action,
-            SQLException exception
-    ) {
-
-        setFormFeedback(
-                action + " : " + exception.getMessage(),
-                false
-        );
+    private void showUserError(String title, String message) {
+        String details = message == null || message.isBlank()
+                ? "Une erreur est survenue pendant la gestion des utilisateurs."
+                : message;
+        setFormFeedback(title + " : " + details, false);
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        applyWorkspaceDialogTheme(alert);
+        alert.setTitle("Gestion des utilisateurs");
+        alert.setHeaderText(title);
+        alert.setContentText(details);
+        alert.showAndWait();
     }
 
     private record RoleOption(int id, String name) {

@@ -1,15 +1,18 @@
 package com.chantier.controller;
 
-import com.chantier.dao.ChantierDAO;
-import com.chantier.dao.PhaseDAO;
-import com.chantier.dao.TacheDAO;
 import com.chantier.model.Chantier;
 import com.chantier.model.filtre.CriteresFiltrageChantier;
+import com.chantier.service.ChantierService;
 import com.chantier.service.FiltresMetier;
+import com.chantier.service.PhaseService;
+import com.chantier.service.TacheService;
 import com.chantier.util.BusEvenementsDonnees;
+import com.chantier.util.DatabaseException;
+import com.chantier.util.UserSession;
+import com.chantier.view.TableContextMenuSupport;
+import com.chantier.view.ToastNotification;
 import com.chantier.view.dialogs.DialogueConfirmationSuppression;
 import com.chantier.view.dialogs.DialogueFicheChantier;
-import com.chantier.view.menus.MenusContextuels;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
@@ -34,7 +37,6 @@ import javafx.geometry.Pos;
 import javafx.scene.control.TextField;
 
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -76,9 +78,9 @@ public class ChantierController {
     @FXML private Button deleteButton;
     @FXML private Label statusLabel;
 
-    private final ChantierDAO chantierDAO = new ChantierDAO();
-    private final PhaseDAO phaseDAO = new PhaseDAO();
-    private final TacheDAO tacheDAO = new TacheDAO();
+    private final ChantierService chantierService = new ChantierService();
+    private final PhaseService phaseService = new PhaseService();
+    private final TacheService tacheService = new TacheService();
     private final ObservableList<Chantier> chantiers = FXCollections.observableArrayList();
     private FilteredList<Chantier> filteredChantiers;
     private Chantier selectedChantier;
@@ -99,6 +101,9 @@ public class ChantierController {
         };
         dateDebutPicker.setConverter(dateConverter);
         dateFinPicker.setConverter(dateConverter);
+        boolean admin = UserSession.getInstance().isAdmin();
+        deleteButton.setVisible(admin);
+        deleteButton.setManaged(admin);
         // Itération 3 : convertisseur commun aux pickers de filtre.
         dateDebutFiltrePicker.setConverter(dateConverter);
         dateFinFiltrePicker.setConverter(dateConverter);
@@ -117,7 +122,6 @@ public class ChantierController {
         uniteAvancementLabel.setText("%");
         dateDebutFiltrePicker.valueProperty().addListener((obs, o, n) -> applyFilter());
         dateFinFiltrePicker.valueProperty().addListener((obs, o, n) -> applyFilter());
-
         phaseTachesButton.setOnAction(event -> ouvrirPhasesTaches());
         setupTable();
         refreshChantiers();
@@ -155,6 +159,10 @@ public class ChantierController {
     }
 
     private void afficherAlerte(Alert.AlertType type, String message) {
+        if (type == Alert.AlertType.INFORMATION) {
+            ToastNotification.show(chantierTable, message);
+            return;
+        }
         Alert alert = new Alert(type, message);
         alert.setTitle(type == Alert.AlertType.ERROR ? "Erreur" : "Phases et tâches");
         alert.setHeaderText(type == Alert.AlertType.ERROR
@@ -163,6 +171,7 @@ public class ChantierController {
         if (chantierTable.getScene() != null) {
             alert.initOwner(chantierTable.getScene().getWindow());
         }
+        TableContextMenuSupport.styleDialog(alert);
         alert.showAndWait();
     }
 
@@ -231,34 +240,6 @@ public class ChantierController {
         sorted.comparatorProperty().bind(chantierTable.comparatorProperty());
         chantierTable.setItems(sorted);
 
-        // Itération 3 (évolution 3) : menu contextuel dynamique sur les lignes.
-        chantierTable.setRowFactory(table -> {
-            javafx.scene.control.TableRow<Chantier> row = new javafx.scene.control.TableRow<>() {
-                @Override
-                protected void updateItem(Chantier item, boolean empty) {
-                    super.updateItem(item, empty);
-                    if (empty || item == null) {
-                        setContextMenu(null);
-                        return;
-                    }
-                    // La ligne est sélectionnée au clic droit pour aligner les actions.
-                    setOnContextMenuRequested(event -> chantierTable.getSelectionModel().select(item));
-                    // « this » désigne ici la ligne anonyme : les actions ciblent
-                    // explicitement le contrôleur hôte.
-                    setContextMenu(MenusContextuels.pourChantier(
-                            item,
-                            ChantierController.this::handleEditFromRow,
-                            ChantierController.this::supprimerChantier,
-                            c -> {
-                                chantierTable.getSelectionModel().select(c);
-                                ChantierController.this.ouvrirPhasesTaches();
-                            },
-                            ChantierController.this::afficherFicheChantier));
-                }
-            };
-            return row;
-        });
-
         searchField.textProperty().addListener((obs, oldV, newV) -> applyFilter());
         etatFilterBox.valueProperty().addListener((obs, oldV, newV) -> applyFilter());
 
@@ -267,11 +248,17 @@ public class ChantierController {
                 populateForm(newV);
             }
         });
-    }
-
-    /** Sélectionne un chantier puis préremplit le formulaire (action « Modifier » du menu contextuel). */
-    private void handleEditFromRow(Chantier chantier) {
-        chantierTable.getSelectionModel().select(chantier);
+        TableContextMenuSupport.install(
+                chantierTable,
+                this::afficherFicheChantier,
+                this::populateForm,
+                chantier -> {
+                    selectedChantier = chantier;
+                    handleDelete();
+                },
+                () -> true,
+                () -> UserSession.getInstance().isAdmin()
+        );
     }
 
     /** Ouvre la fiche détaillée en lecture seule du chantier (action « Consulter la fiche »). */
@@ -321,9 +308,9 @@ public class ChantierController {
 
     private void refreshChantiers() {
         try {
-            chantiers.setAll(chantierDAO.listerTous());
+            chantiers.setAll(chantierService.listerTous());
             applyFilter();
-        } catch (SQLException e) {
+        } catch (DatabaseException e) {
             setFeedback("Erreur chargement chantiers : " + e.getMessage(), false);
         }
     }
@@ -340,10 +327,14 @@ public class ChantierController {
                 budget = new BigDecimal(budgetField.getText().trim().replace(",", "."));
                 if (budget.compareTo(BigDecimal.ZERO) < 0) {
                     setFeedback("Le budget ne peut pas être négatif.", false);
+                    markInvalid(budgetField);
+                    budgetField.requestFocus();
                     return;
                 }
             } catch (NumberFormatException e) {
                 setFeedback("Budget invalide (ex : 150000.00).", false);
+                markInvalid(budgetField);
+                budgetField.requestFocus();
                 return;
             }
         }
@@ -352,6 +343,8 @@ public class ChantierController {
         LocalDate fin = dateFinPicker.getValue();
         if (debut != null && fin != null && fin.isBefore(debut)) {
             setFeedback("La date de fin prévue doit être après la date de début.", false);
+            markInvalid(dateFinPicker);
+            dateFinPicker.requestFocus();
             return;
         }
 
@@ -370,7 +363,7 @@ public class ChantierController {
 
         try {
             if (creating) {
-                chantierDAO.ajouter(chantier);
+                chantierService.ajouter(chantier);
                 refreshChantiers();
                 handleClearForm();
                 setFeedback("Chantier ajouté avec succès.", true);
@@ -378,7 +371,7 @@ public class ChantierController {
                 BusEvenementsDonnees.getInstance().notifier(BusEvenementsDonnees.TypeEvenement.CHANTIER);
             } else {
                 chantier.setIdChantier(selectedChantier.getIdChantier());
-                if (chantierDAO.modifier(chantier)) {
+                if (chantierService.modifier(chantier)) {
                     refreshChantiers();
                     handleClearForm();
                     setFeedback("Chantier modifié avec succès.", true);
@@ -387,13 +380,17 @@ public class ChantierController {
                     setFeedback("Aucune modification effectuée.", false);
                 }
             }
-        } catch (SQLException e) {
+        } catch (DatabaseException | IllegalArgumentException e) {
             setFeedback("Erreur base de données : " + e.getMessage(), false);
         }
     }
 
     @FXML
     private void handleDelete() {
+        if (!UserSession.getInstance().isAdmin()) {
+            setFeedback("La suppression des chantiers est réservée aux administrateurs.", false);
+            return;
+        }
         if (selectedChantier == null) {
             setFeedback("Sélectionnez un chantier à supprimer.", false);
             return;
@@ -408,18 +405,24 @@ public class ChantierController {
             return;
         }
 
-        // Itération 3 (évolution 3) : dialogue structuré affichant l'impact réel de la cascade.
+        int phases;
+        int taches;
+        try {
+            phases = phaseService.compterParChantier(cible.getIdChantier());
+            taches = tacheService.compterParChantier(cible.getIdChantier());
+        } catch (DatabaseException e) {
+            setFeedback("Impossible de vérifier les éléments liés : " + e.getMessage(), false);
+            return;
+        }
+
         Optional<ButtonType> result = DialogueConfirmationSuppression
-                .pourSuppressionChantier(
-                        cible,
-                        compterPhases(cible.getIdChantier()),
-                        compterTaches(cible.getIdChantier()));
-        if (result.isEmpty() || result.get() != ButtonType.OK) {
+                .pourSuppressionChantier(cible, phases, taches);
+        if (!DialogueConfirmationSuppression.estConfirmee(result)) {
             return;
         }
 
         try {
-            if (chantierDAO.supprimer(cible.getIdChantier())) {
+            if (chantierService.supprimer(cible.getIdChantier())) {
                 if (cible == selectedChantier) {
                     selectedChantier = null;
                 }
@@ -431,32 +434,15 @@ public class ChantierController {
             } else {
                 setFeedback("Suppression impossible.", false);
             }
-        } catch (SQLException e) {
+        } catch (DatabaseException | IllegalArgumentException | SecurityException e) {
             setFeedback("Erreur suppression : " + e.getMessage(), false);
         }
     }
 
-    /** Compte les phases du chantier (0 en cas d'erreur d'accès : l'information est indicative). */
-    private int compterPhases(int idChantier) {
-        try {
-            return phaseDAO.compterParChantier(idChantier);
-        } catch (SQLException e) {
-            return 0;
-        }
-    }
-
-    /** Compte les tâches du chantier (0 en cas d'erreur d'accès : l'information est indicative). */
-    private int compterTaches(int idChantier) {
-        try {
-            return tacheDAO.compterParChantier(idChantier);
-        } catch (SQLException e) {
-            return 0;
-        }
-    }
-
     private boolean validateForm() {
+        clearInvalidFields();
         if (nomField.getText() == null || nomField.getText().isBlank()) {
-            setFeedback("Le nom du chantier est obligatoire.", false);
+            validationError(nomField, "Le nom du chantier est obligatoire.");
             return false;
         }
         return true;
@@ -505,6 +491,24 @@ public class ChantierController {
         statusLabel.getStyleClass().removeAll("feedback-success", "feedback-danger", "feedback-info");
         if (!message.isEmpty()) {
             statusLabel.getStyleClass().add(success ? "feedback-success" : "feedback-danger");
+            if (success) ToastNotification.show(statusLabel, message);
+        }
+    }
+
+    private void validationError(javafx.scene.control.Control control, String message) {
+        markInvalid(control);
+        control.requestFocus();
+        setFeedback(message, false);
+    }
+
+    private void markInvalid(javafx.scene.control.Control control) {
+        if (!control.getStyleClass().contains("input-invalid")) control.getStyleClass().add("input-invalid");
+    }
+
+    private void clearInvalidFields() {
+        for (javafx.scene.control.Control control : new javafx.scene.control.Control[]{
+                nomField, clientField, adresseField, budgetField, dateDebutPicker, dateFinPicker, etatBox}) {
+            control.getStyleClass().remove("input-invalid");
         }
     }
 }

@@ -2,8 +2,11 @@ package com.chantier.stock.view;
 
 import com.chantier.stock.controller.DepenseController;
 import com.chantier.util.SessionManager;
+import com.chantier.util.UserSession;
 import com.chantier.model.Utilisateur;
 import com.chantier.stock.model.*;
+import com.chantier.view.TableContextMenuSupport;
+import com.chantier.view.ToastNotification;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
@@ -16,6 +19,8 @@ import java.util.function.Function;
 public class DepensesView extends VBox {
     private final DepenseController controller=new DepenseController();
     private final TableView<Depense> tableau=new TableView<>();
+    private final javafx.collections.ObservableList<Depense> depenses=FXCollections.observableArrayList();
+    private final TextField recherche=new TextField();
     private final ComboBox<Choix> chantiers=new ComboBox<>();
     private final Label prevu=new Label("—");
     private final Label consomme=new Label("—");
@@ -42,22 +47,51 @@ public class DepensesView extends VBox {
         tableau.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         tableau.getStyleClass().add("data-table");
         tableau.setMinHeight(400);
+        recherche.setPromptText("Rechercher dans les dépenses…");Ui.input(recherche);
+        TableContextMenuSupport.installSearch(tableau,recherche,depenses,
+            d->d.libelle()+" "+d.idCategorie()+" "+d.date()+" "+d.montant());
+        TableContextMenuSupport.install(
+            tableau,
+            depense -> Ui.info("Dépense : " + depense.libelle()
+                + "\nMontant : " + depense.montant() + " DH"
+                + "\nDate : " + depense.date()
+                + "\nCatégorie : " + depense.idCategorie()
+                + "\nRéférence facture : "
+                + (depense.refFacture() == null || depense.refFacture().isBlank()
+                        ? "—" : depense.refFacture())),
+            this::formulaire,
+            depense -> {
+                if (Ui.confirmer("Supprimer « " + depense.libelle() + " » ?")) {
+                    try {
+                        controller.supprimer(depense.id());
+                        charger();
+                        ToastNotification.show(tableau,"Dépense supprimée.");
+                    } catch (Exception exception) {
+                        Ui.erreur(exception);
+                    }
+                }
+            },
+            () -> true,
+            () -> UserSession.getInstance().isAdmin()
+        );
 
         Button ajouter=new Button("+ Ajouter dépense");Ui.button(ajouter,"btn-primary");
         Button modifier=new Button("Modifier");Ui.button(modifier,"btn-secondary");
         Button supprimer=new Button("Supprimer");Ui.button(supprimer,"btn-danger-ghost");
+        boolean admin=UserSession.getInstance().isAdmin();
+        supprimer.setVisible(admin);supprimer.setManaged(admin);
         Button actualiser=new Button("Actualiser");Ui.button(actualiser,"btn-secondary");
         ajouter.setOnAction(e->formulaire(null));
         modifier.setOnAction(e->{var d=tableau.getSelectionModel().getSelectedItem();
             if(d==null)Ui.info("Sélectionnez une dépense.");else formulaire(d);});
         supprimer.setOnAction(e->{var d=tableau.getSelectionModel().getSelectedItem();
             if(d==null){Ui.info("Sélectionnez une dépense.");return;}
-            if(!Ui.confirmer("Supprimer cette dépense ?"))return;
-            try{controller.supprimer(d.id());charger();}catch(Exception ex){Ui.erreur(ex);}});
+            if(!Ui.confirmer("Supprimer « "+d.libelle()+" » ?"))return;
+            try{controller.supprimer(d.id());charger();ToastNotification.show(tableau,"Dépense supprimée.");}catch(Exception ex){Ui.erreur(ex);}});
         actualiser.setOnAction(e->charger());
         HBox commandes=new HBox(8,ajouter,modifier,supprimer,actualiser);
         commandes.getStyleClass().add("stock-actions");
-        VBox panneau=new VBox(14,Ui.labelChamp("Liste des dépenses"),tableau,commandes);
+        VBox panneau=new VBox(14,Ui.labelChamp("Liste des dépenses"),recherche,tableau,commandes);
         panneau.getStyleClass().add("panel");
         VBox section=new VBox(14,panneau,etatBudget);
         chantiers.setOnAction(e->charger());
@@ -81,7 +115,7 @@ public class DepensesView extends VBox {
     private void charger() {
         Choix ch=chantiers.getValue();if(ch==null)return;
         try {
-            tableau.setItems(FXCollections.observableArrayList(controller.lister(ch.id())));
+            depenses.setAll(controller.lister(ch.id()));
             Budget b=controller.budget(ch.id());
             prevu.setText(b.prevu()+" DH");
             consomme.setText(b.depenses()+" DH");
@@ -111,9 +145,8 @@ public class DepensesView extends VBox {
             grille.addRow(3,Ui.labelChamp("Montant (DH)"),montant);
             grille.addRow(4,Ui.labelChamp("Date"),date);
             dialog.getDialogPane().setContent(grille);
-            dialog.getDialogPane().getStylesheets().addAll(
-                java.util.Objects.requireNonNull(getClass().getResource("/css/style.css")).toExternalForm(),
-                java.util.Objects.requireNonNull(getClass().getResource("/css/stock-budget.css")).toExternalForm());
+            dialog.getDialogPane().getStylesheets().add(
+                java.util.Objects.requireNonNull(getClass().getResource("/css/style.css")).toExternalForm());
             dialog.getDialogPane().getStyleClass().add("panel");
             ((Button)dialog.getDialogPane().lookupButton(ButtonType.OK)).getStyleClass().add("btn-primary");
             if(dialog.showAndWait().orElse(ButtonType.CANCEL)!=ButtonType.OK)return;
@@ -123,6 +156,7 @@ public class DepensesView extends VBox {
                 d==null?connecte.getIdUser():d.idUser(),libelle.getText(),montant.getText(),date.getValue());
             if(d==null)controller.ajouter(valeur);else controller.modifier(valeur);
             charger();
+            ToastNotification.show(tableau,d==null?"Dépense ajoutée avec succès.":"Dépense modifiée avec succès.");
         }catch(Exception ex){Ui.erreur(ex);}
     }
 }

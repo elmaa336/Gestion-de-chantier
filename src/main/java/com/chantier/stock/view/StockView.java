@@ -2,8 +2,11 @@ package com.chantier.stock.view;
 
 import com.chantier.stock.controller.StockController;
 import com.chantier.util.SessionManager;
+import com.chantier.util.UserSession;
 import com.chantier.model.Utilisateur;
 import com.chantier.stock.model.*;
+import com.chantier.view.TableContextMenuSupport;
+import com.chantier.view.ToastNotification;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
@@ -16,6 +19,8 @@ import java.util.function.Function;
 public class StockView extends VBox {
     private final StockController controller=new StockController();
     private final TableView<Materiau> tableau=new TableView<>();
+    private final javafx.collections.ObservableList<Materiau> materiaux=FXCollections.observableArrayList();
+    private final TextField recherche=new TextField();
     private final ComboBox<Materiau> materiauMouvement=new ComboBox<>();
     private final ComboBox<String> type=new ComboBox<>();
     private final TextField quantite=new TextField("1");
@@ -62,13 +67,42 @@ public class StockView extends VBox {
         tableau.setPlaceholder(Ui.sousTitre("Aucun matériau — cliquez sur « Ajouter »."));
         tableau.setMinHeight(350);
         tableau.setPrefHeight(440);
+        recherche.setPromptText("Rechercher un matériau…");
+        Ui.input(recherche);
+        TableContextMenuSupport.installSearch(tableau, recherche, materiaux,
+            m -> m.nom()+" "+m.unite()+" "+m.quantiteStock()+" "+m.seuilMinimum());
         tableau.getSelectionModel().selectedItemProperty().addListener((obs,old,now)->{
             if(now!=null) {materiauMouvement.setValue(now);chargerHistorique(now.id());}
         });
+        TableContextMenuSupport.install(
+            tableau,
+            materiau -> Ui.info("Matériau : " + materiau.nom()
+                + "\nUnité : " + materiau.unite()
+                + "\nStock : " + materiau.quantiteStock()
+                + "\nSeuil minimum : " + materiau.seuilMinimum()
+                + "\nPrix unitaire : " + materiau.prixUnitaire() + " DH"),
+            this::formulaireMateriau,
+            materiau -> {
+                if (Ui.confirmer("Supprimer « " + materiau.nom()
+                        + " » ? La suppression est impossible si des mouvements le référencent.")) {
+                    try {
+                        controller.supprimer(materiau.id());
+                        charger();
+                        ToastNotification.show(tableau,"Matériau supprimé.");
+                    } catch (Exception exception) {
+                        Ui.erreur(exception);
+                    }
+                }
+            },
+            () -> true,
+            () -> UserSession.getInstance().isAdmin()
+        );
 
         Button ajouter=new Button("+ Ajouter"); Ui.button(ajouter,"btn-primary");
         Button modifier=new Button("Modifier"); Ui.button(modifier,"btn-secondary");
         Button supprimer=new Button("Supprimer"); Ui.button(supprimer,"btn-danger-ghost");
+        boolean admin=UserSession.getInstance().isAdmin();
+        supprimer.setVisible(admin);supprimer.setManaged(admin);
         Button actualiser=new Button("Actualiser"); Ui.button(actualiser,"btn-secondary");
         ajouter.setOnAction(e->formulaireMateriau(null));
         modifier.setOnAction(e->{var m=tableau.getSelectionModel().getSelectedItem();
@@ -76,7 +110,7 @@ public class StockView extends VBox {
         supprimer.setOnAction(e->supprimerMateriau()); actualiser.setOnAction(e->charger());
         HBox actions=new HBox(8,ajouter,modifier,supprimer,actualiser);
         actions.getStyleClass().add("stock-actions");
-        VBox liste=new VBox(12, titreSection("Liste des matériaux"),tableau,actions);
+        VBox liste=new VBox(12, titreSection("Liste des matériaux"),recherche,tableau,actions);
         liste.getStyleClass().add("panel");
         liste.setMinWidth(560); VBox.setVgrow(tableau,Priority.ALWAYS);
         HBox.setHgrow(liste,Priority.ALWAYS);
@@ -134,7 +168,7 @@ public class StockView extends VBox {
     private void charger() {
         try {
             List<Materiau> data=controller.lister();
-            tableau.setItems(FXCollections.observableArrayList(data));
+            materiaux.setAll(data);
             materiauMouvement.setItems(FXCollections.observableArrayList(data));
             if(!data.isEmpty())materiauMouvement.setValue(data.get(0));
             nbMateriaux.setText(String.valueOf(data.size()));
@@ -152,13 +186,14 @@ public class StockView extends VBox {
             if(existing==null)controller.ajouter(valeurs[0],valeurs[1],valeurs[2],valeurs[3]);
             else controller.modifier(existing.id(),valeurs[0],valeurs[1],valeurs[2],valeurs[3]);
             charger();
+            ToastNotification.show(tableau, existing==null?"Matériau ajouté avec succès.":"Matériau modifié avec succès.");
         }catch(Exception e) {Ui.erreur(e);}
     }
     private void supprimerMateriau() {
         Materiau m=tableau.getSelectionModel().getSelectedItem();
         if(m==null) {Ui.info("Sélectionnez un matériau.");return;}
         if(!Ui.confirmer("Supprimer « "+m.nom()+" » ? La suppression est impossible si des mouvements le référencent."))return;
-        try {controller.supprimer(m.id());charger();}catch(Exception e){Ui.erreur(e);}
+        try {controller.supprimer(m.id());charger();ToastNotification.show(tableau,"Matériau supprimé.");}catch(Exception e){Ui.erreur(e);}
     }
     private void mouvement() {
         Materiau m=materiauMouvement.getValue();
@@ -171,6 +206,8 @@ public class StockView extends VBox {
                 choisi == null ? "" : Integer.toString(choisi.id()),
                 fournisseur.getText(),Integer.toString(connecte.getIdUser()));
             charger();chargerHistorique(m.id());
+            quantite.setText("1");
+            fournisseur.clear();
             if(maj.sousSeuil()) Ui.info("Mouvement enregistré. Stock faible : "+maj.quantiteStock()+" "+maj.unite());
             else Ui.info("Mouvement enregistré. Nouveau stock : "+maj.quantiteStock()+" "+maj.unite());
         }catch(Exception e){Ui.erreur(e);}

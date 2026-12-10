@@ -1,9 +1,5 @@
 package com.chantier.controller;
 
-import com.chantier.dao.OuvrierDAO;
-import com.chantier.dao.PhaseDAO;
-import com.chantier.dao.TacheDAO;
-import com.chantier.dao.TacheHistoriqueDAO;
 import com.chantier.model.Chantier;
 import com.chantier.model.Ouvrier;
 import com.chantier.model.Phase;
@@ -11,11 +7,17 @@ import com.chantier.model.Tache;
 import com.chantier.model.TacheHistorique;
 import com.chantier.model.filtre.CriteresFiltrageTache;
 import com.chantier.service.FiltresMetier;
-import com.chantier.util.SessionManager;
+import com.chantier.service.OuvrierService;
+import com.chantier.service.PhaseService;
+import com.chantier.service.TacheHistoriqueService;
+import com.chantier.service.TacheService;
+import com.chantier.util.DatabaseException;
 import com.chantier.util.BusEvenementsDonnees;
+import com.chantier.util.UserSession;
+import com.chantier.view.TableContextMenuSupport;
+import com.chantier.view.ToastNotification;
 import com.chantier.view.dialogs.DialogueConfirmationSuppression;
 import com.chantier.view.dialogs.DialogueFicheTache;
-import com.chantier.view.menus.MenusContextuels;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -23,9 +25,7 @@ import javafx.collections.transformation.FilteredList;
 import javafx.geometry.Insets;
 import javafx.geometry.Side;
 import javafx.scene.Scene;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
@@ -34,9 +34,7 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Spinner;
-import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputDialog;
@@ -48,7 +46,6 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -60,10 +57,10 @@ public final class PhaseTacheController {
     private static final DateTimeFormatter HISTORIQUE_FORMAT =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
-    private final PhaseDAO phaseDAO = new PhaseDAO();
-    private final TacheDAO tacheDAO = new TacheDAO();
-    private final TacheHistoriqueDAO historiqueDAO = new TacheHistoriqueDAO();
-    private final OuvrierDAO ouvrierDAO = new OuvrierDAO();
+    private final PhaseService phaseService = new PhaseService();
+    private final TacheService tacheService = new TacheService();
+    private final TacheHistoriqueService historiqueService = new TacheHistoriqueService();
+    private final OuvrierService ouvrierService = new OuvrierService();
 
     private final ObservableList<Phase> phases = FXCollections.observableArrayList();
     private final ObservableList<Tache> taches = FXCollections.observableArrayList();
@@ -108,7 +105,11 @@ public final class PhaseTacheController {
         stage.setTitle("Phases et tâches — " + chantier.getNom());
         stage.setMinWidth(1050);
         stage.setMinHeight(700);
-        stage.setScene(new Scene(construireVue(), 1180, 760));
+        Scene scene = new Scene(construireVue(), 1180, 760);
+        scene.getStylesheets().add(
+                Objects.requireNonNull(getClass().getResource("/css/style.css")).toExternalForm()
+        );
+        stage.setScene(scene);
 
         charger();
         stage.showAndWait();
@@ -116,12 +117,13 @@ public final class PhaseTacheController {
 
     private BorderPane construireVue() {
         BorderPane root = new BorderPane();
+        root.getStyleClass().add("phase-task-root");
         root.setPadding(new Insets(18));
-        root.setStyle("-fx-background-color:#F8FAFC;-fx-font-family:'Segoe UI';");
 
         Label titre = new Label("Phases et tâches — " + chantier.getNom());
-        titre.setStyle("-fx-font-size:20px;-fx-font-weight:bold;");
+        titre.getStyleClass().add("phase-task-title");
         Button fermer = new Button("Fermer");
+        fermer.getStyleClass().add("btn-secondary");
         fermer.setOnAction(event -> ((Stage) root.getScene().getWindow()).close());
 
         HBox haut = new HBox(14, titre, progressionLabel, fermer);
@@ -135,6 +137,11 @@ public final class PhaseTacheController {
 
         Button ajouterPhase = new Button("Ajouter une phase");
         Button supprimerPhase = new Button("Supprimer la phase");
+        ajouterPhase.getStyleClass().add("btn-primary");
+        supprimerPhase.getStyleClass().add("btn-danger-ghost");
+        boolean admin = UserSession.getInstance().isAdmin();
+        supprimerPhase.setVisible(admin);
+        supprimerPhase.setManaged(admin);
         ajouterPhase.setOnAction(event -> ajouterPhase());
         supprimerPhase.setOnAction(event -> supprimerPhase());
 
@@ -144,6 +151,7 @@ public final class PhaseTacheController {
                 phaseTable,
                 new HBox(8, ajouterPhase, supprimerPhase)
         );
+        panneauPhases.getStyleClass().add("panel");
         panneauPhases.setPadding(new Insets(12));
         panneauPhases.setPrefWidth(310);
 
@@ -169,6 +177,11 @@ public final class PhaseTacheController {
         Button enregistrer = new Button("Enregistrer la tâche");
         Button nouvelle = new Button("Nouvelle tâche");
         Button supprimer = new Button("Supprimer");
+        enregistrer.getStyleClass().add("btn-primary");
+        nouvelle.getStyleClass().add("btn-secondary");
+        supprimer.getStyleClass().add("btn-danger-ghost");
+        supprimer.setVisible(admin);
+        supprimer.setManaged(admin);
         enregistrer.setOnAction(event -> enregistrerTache());
         nouvelle.setOnAction(event -> viderFormulaire());
         supprimer.setOnAction(event -> supprimerTache());
@@ -212,6 +225,7 @@ public final class PhaseTacheController {
                 historiqueList,
                 messageLabel
         );
+        detail.getStyleClass().add("panel");
         detail.setPadding(new Insets(12));
 
         SplitPane split = new SplitPane(panneauPhases, detail);
@@ -284,6 +298,7 @@ public final class PhaseTacheController {
     }
 
     private void construireTablePhases() {
+        phaseTable.getStyleClass().add("data-table");
         phaseTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         phaseTable.getColumns().add(colPhase("Ordre", phase -> Integer.toString(phase.getOrdre())));
         phaseTable.getColumns().add(colPhase("Phase", Phase::getNom));
@@ -293,28 +308,27 @@ public final class PhaseTacheController {
                 phase -> phase.calculerAvancement() + " %"
         ));
         phaseTable.setItems(phases);
-        // Itération 3 (évolution 3) : menu contextuel sur les lignes de phases.
-        phaseTable.setRowFactory(table -> new TableRow<>() {
-            @Override
-            protected void updateItem(Phase item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setContextMenu(null);
-                    return;
-                }
-                setOnContextMenuRequested(event -> table.getSelectionModel().select(item));
-                setContextMenu(MenusContextuels.pourPhase(item, phaseTable.getSelectionModel()::select));
-            }
-        });
         phaseTable.getSelectionModel().selectedItemProperty().addListener((observable, oldPhase, newPhase) -> {
             phaseSelectionnee = newPhase;
             tacheSelectionnee = null;
             chargerTaches();
             viderFormulaire();
         });
+        TableContextMenuSupport.install(
+                phaseTable,
+                this::afficherDetailsPhase,
+                this::modifierPhase,
+                phase -> {
+                    phaseTable.getSelectionModel().select(phase);
+                    supprimerPhase();
+                },
+                () -> true,
+                () -> UserSession.getInstance().isAdmin()
+        );
     }
 
     private void construireTableTaches() {
+        tacheTable.getStyleClass().add("data-table");
         TableColumn<Tache, String> titreCol = new TableColumn<>("Tâche");
         titreCol.setCellValueFactory(cell ->
                 new ReadOnlyStringWrapper(cell.getValue().getTitre()));
@@ -341,24 +355,6 @@ public final class PhaseTacheController {
         tacheTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         // Itération 3 (évolution 2) : la table affiche la liste filtrée des tâches.
         tacheTable.setItems(tachesFiltrees);
-        // Itération 3 (évolution 3) : menu contextuel dynamique sur les lignes de tâches.
-        tacheTable.setRowFactory(table -> new TableRow<>() {
-            @Override
-            protected void updateItem(Tache item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setContextMenu(null);
-                    return;
-                }
-                setOnContextMenuRequested(event -> table.getSelectionModel().select(item));
-                setContextMenu(MenusContextuels.pourTache(
-                        item,
-                        tacheTable.getSelectionModel()::select,
-                        PhaseTacheController.this::supprimerTache,
-                        PhaseTacheController.this::afficherHistoriqueTache,
-                        PhaseTacheController.this::afficherFicheTache));
-            }
-        });
         tacheTable.getSelectionModel().selectedItemProperty().addListener(
                 (observable, oldTache, newTache) -> {
                     tacheSelectionnee = newTache;
@@ -366,6 +362,22 @@ public final class PhaseTacheController {
                         remplirFormulaire(newTache);
                     }
                 }
+        );
+        TableContextMenuSupport.install(
+                tacheTable,
+                this::afficherFicheTache,
+                tache -> {
+                    tacheTable.getSelectionModel().select(tache);
+                    remplirFormulaire(tache);
+                },
+                tache -> {
+                    tacheTable.getSelectionModel().select(tache);
+                    supprimerTache();
+                },
+                () -> true,
+                () -> UserSession.getInstance().isAdmin(),
+                "Historique d'avancement",
+                this::afficherHistoriqueTache
         );
     }
 
@@ -375,8 +387,10 @@ public final class PhaseTacheController {
      */
     private void afficherFicheTache(Tache tache) {
         try {
-            DialogueFicheTache.afficher(tache, historiqueDAO.listerParTache(tache.getIdTache()));
-        } catch (SQLException exception) {
+            DialogueFicheTache.afficher(
+                    tache,
+                    historiqueService.listerParTache(tache.getIdTache()));
+        } catch (DatabaseException exception) {
             alerte("Historique indisponible : " + exception.getMessage());
         }
     }
@@ -402,8 +416,8 @@ public final class PhaseTacheController {
 
     private void chargerOuvriers() {
         try {
-            ouvriers.setAll(ouvrierDAO.afficherTous());
-        } catch (SQLException exception) {
+            ouvriers.setAll(ouvrierService.afficherTous());
+        } catch (DatabaseException exception) {
             alerte("Chargement des ouvriers impossible : " + exception.getMessage());
         }
     }
@@ -479,13 +493,13 @@ public final class PhaseTacheController {
                     ? -1
                     : phaseSelectionnee.getIdPhase();
 
-            phases.setAll(phaseDAO.listerParChantier(chantier.getIdChantier()));
+            phases.setAll(phaseService.listerParChantier(chantier.getIdChantier()));
 
             // Itération 3 (évolution 4) : les tâches du chantier sont chargées en
             // UNE seule jointure SQL (au lieu d'une requête par phase), puis
             // regroupées en mémoire par phase.
             java.util.Map<Integer, java.util.List<Tache>> tachesParPhase =
-                    tacheDAO.listerParChantier(chantier.getIdChantier()).stream()
+                    tacheService.listerParChantier(chantier.getIdChantier()).stream()
                             .collect(java.util.stream.Collectors.groupingBy(Tache::getIdPhase));
             for (Phase phase : phases) {
                 phase.getTaches().addAll(
@@ -500,7 +514,7 @@ public final class PhaseTacheController {
             phaseTable.getSelectionModel().select(phaseSelectionnee);
             chargerTaches();
             calculerProgression();
-        } catch (SQLException exception) {
+        } catch (DatabaseException exception) {
             alerte("Chargement impossible : " + exception.getMessage());
         }
     }
@@ -509,14 +523,14 @@ public final class PhaseTacheController {
         try {
             taches.clear();
             if (phaseSelectionnee != null) {
-                taches.setAll(tacheDAO.listerParPhase(phaseSelectionnee.getIdPhase()));
+                taches.setAll(tacheService.listerParPhase(phaseSelectionnee.getIdPhase()));
                 phaseSelectionnee.getTaches().clear();
                 phaseSelectionnee.getTaches().addAll(taches);
             }
             // Itération 3 : le prédicat de filtre est réappliqué sur la nouvelle liste.
             appliquerFiltreTaches();
             calculerProgression();
-        } catch (SQLException exception) {
+        } catch (DatabaseException exception) {
             alerte("Chargement des tâches impossible : " + exception.getMessage());
         }
     }
@@ -541,7 +555,7 @@ public final class PhaseTacheController {
                 .filter(nom -> !nom.isBlank())
                 .ifPresent(nom -> {
                     try {
-                        phaseDAO.ajouter(new Phase(
+                        phaseService.ajouter(new Phase(
                                 0,
                                 chantier.getIdChantier(),
                                 nom.trim(),
@@ -551,37 +565,83 @@ public final class PhaseTacheController {
                                 "A faire"
                         ));
                         charger();
-                        // Itération 3 : rafraîchissement temps réel du tableau de bord.
+                        ToastNotification.show(phaseTable, "Phase ajoutée avec succès.");
                         BusEvenementsDonnees.getInstance().notifier(
                                 BusEvenementsDonnees.TypeEvenement.PHASE);
-                    } catch (SQLException exception) {
+                    } catch (DatabaseException exception) {
                         alerte("Création impossible : " + exception.getMessage());
                     }
                 });
     }
 
     private void supprimerPhase() {
+        if (!UserSession.getInstance().isAdmin()) {
+            alerte("La suppression des phases est réservée aux administrateurs.");
+            return;
+        }
         Phase phase = phaseTable.getSelectionModel().getSelectedItem();
         if (phase == null) {
             return;
         }
 
         try {
-            int nombreTaches = phaseDAO.compterTaches(phase.getIdPhase());
-            // Itération 3 (évolution 3) : dialogue de confirmation structuré.
-            if (DialogueConfirmationSuppression.pourSuppressionPhase(phase, nombreTaches)
-                    .map(bouton -> bouton == ButtonType.OK)
-                    .orElse(false)) {
-                phaseDAO.supprimer(phase.getIdPhase());
+            int nombreTaches = phaseService.compterTaches(phase.getIdPhase());
+            if (DialogueConfirmationSuppression.estConfirmee(
+                    DialogueConfirmationSuppression.pourSuppressionPhase(phase, nombreTaches))) {
+                phaseService.supprimer(phase.getIdPhase());
                 phaseSelectionnee = null;
                 charger();
+                ToastNotification.show(phaseTable, "Phase « " + phase.getNom() + " » supprimée.");
                 // Itération 3 : la suppression en cascade impacte les statistiques.
                 BusEvenementsDonnees.getInstance().notifier(
                         BusEvenementsDonnees.TypeEvenement.PHASE);
             }
-        } catch (SQLException exception) {
+        } catch (DatabaseException | SecurityException exception) {
             alerte("Suppression impossible : " + exception.getMessage());
         }
+    }
+
+    private void afficherDetailsPhase(Phase phase) {
+        ToastNotification.show(phaseTable, phase.getNom() + " · Ordre : " + phase.getOrdre()
+                        + "\nÉtat : " + phase.getEtat()
+                        + "\nDébut : " + valeurOuTiret(phase.getDateDebut())
+                        + "\nFin prévue : " + valeurOuTiret(phase.getDateFinPrevue())
+                        + "\nAvancement : " + phase.calculerAvancement() + " %");
+    }
+
+    private void modifierPhase(Phase phase) {
+        phaseTable.getSelectionModel().select(phase);
+        TextInputDialog dialogue = new TextInputDialog(phase.getNom());
+        dialogue.setTitle("Modifier la phase");
+        dialogue.setHeaderText("Modifier la phase du chantier " + chantier.getNom());
+        dialogue.setContentText("Nom de la phase :");
+        TableContextMenuSupport.styleDialog(dialogue);
+
+        dialogue.showAndWait()
+                .map(String::trim)
+                .filter(nom -> !nom.isBlank() && !nom.equals(phase.getNom()))
+                .ifPresent(nom -> {
+                    String ancienNom = phase.getNom();
+                    phase.setNom(nom);
+                    try {
+                        if (phaseService.modifier(phase)) {
+                            charger();
+                            ToastNotification.show(phaseTable, "Phase modifiée avec succès.");
+                            BusEvenementsDonnees.getInstance().notifier(
+                                    BusEvenementsDonnees.TypeEvenement.PHASE);
+                        } else {
+                            phase.setNom(ancienNom);
+                            alerte("Aucune modification de la phase n'a été enregistrée.");
+                        }
+                    } catch (DatabaseException | IllegalArgumentException exception) {
+                        phase.setNom(ancienNom);
+                        alerte("Modification impossible : " + exception.getMessage());
+                    }
+                });
+    }
+
+    private String valeurOuTiret(Object valeur) {
+        return valeur == null ? "—" : valeur.toString();
     }
 
     private void remplirFormulaire(Tache tache) {
@@ -615,13 +675,21 @@ public final class PhaseTacheController {
             return;
         }
 
+        titreField.getStyleClass().remove("input-invalid");
+        responsableField.getStyleClass().remove("input-invalid");
+        debutPicker.getStyleClass().remove("input-invalid");
+        finPicker.getStyleClass().remove("input-invalid");
         String titre = titreField.getText() == null ? "" : titreField.getText().trim();
         if (titre.isEmpty()) {
+            titreField.getStyleClass().add("input-invalid");
+            titreField.requestFocus();
             alerte("Le titre de la tâche est obligatoire.");
             return;
         }
 
         if (!responsableField.getText().isBlank() && responsableSelectionne == null) {
+            responsableField.getStyleClass().add("input-invalid");
+            responsableField.requestFocus();
             alerte("Choisissez un ouvrier dans les suggestions.");
             return;
         }
@@ -629,6 +697,8 @@ public final class PhaseTacheController {
         LocalDate debut = debutPicker.getValue();
         LocalDate fin = finPicker.getValue();
         if (debut != null && fin != null && fin.isBefore(debut)) {
+            finPicker.getStyleClass().add("input-invalid");
+            finPicker.requestFocus();
             alerte("La date de fin doit être postérieure à la date de début.");
             return;
         }
@@ -648,61 +718,58 @@ public final class PhaseTacheController {
             tache.actualiserStatut();
 
             if (tache.getIdTache() == 0) {
-                tacheDAO.ajouter(tache);
+                tacheService.ajouter(tache);
             } else {
-                Integer idUtilisateur = SessionManager.getUtilisateur() == null
+                Integer idUtilisateur = UserSession.getInstance().getUtilisateur() == null
                         ? null
-                        : SessionManager.getUtilisateur().getIdUser();
-                tacheDAO.modifierAvancement(
+                        : UserSession.getInstance().getUtilisateur().getIdUser();
+                tacheService.modifierAvancement(
                         tache,
                         idUtilisateur,
                         "Mise à jour depuis le suivi du chantier"
                 );
             }
 
-            int idTacheEnregistree = tache.getIdTache();
             chargerTaches();
-            // Itération 3 : la recherche s'appuie désormais sur la liste filtrée.
-            tachesFiltrees.stream()
-                    .filter(element -> element.getIdTache() == idTacheEnregistree)
-                    .findFirst()
-                    .ifPresent(tacheTable.getSelectionModel()::select);
-            // Itération 3 : avancement et statuts modifiés → rafraîchir le tableau de bord.
+            ToastNotification.show(tacheTable, "Tâche enregistrée avec succès.");
+            viderFormulaire();
             BusEvenementsDonnees.getInstance().notifier(
                     BusEvenementsDonnees.TypeEvenement.AVANCEMENT);
-        } catch (SQLException exception) {
+        } catch (DatabaseException exception) {
             alerte("Enregistrement impossible : " + exception.getMessage());
         }
     }
 
     /** Supprime la tâche sélectionnée (bouton « Supprimer » de l'en-tête). */
     private void supprimerTache() {
+        if (!UserSession.getInstance().isAdmin()) {
+            alerte("La suppression des tâches est réservée aux administrateurs.");
+            return;
+        }
         supprimerTache(tacheSelectionnee);
     }
 
-    /**
-     * Supprime la tâche fournie après confirmation structurée.
-     * Paramétrique afin d'être réutilisable par le menu contextuel (clic droit).
-     */
     private void supprimerTache(Tache cible) {
+        if (!UserSession.getInstance().isAdmin()) {
+            alerte("La suppression des tâches est réservée aux administrateurs.");
+            return;
+        }
         if (cible == null) {
             return;
         }
 
-        // Itération 3 (évolution 3) : dialogue de confirmation structuré.
-        if (DialogueConfirmationSuppression.pourSuppressionTache(cible)
-                .map(bouton -> bouton == ButtonType.OK)
-                .orElse(false)) {
+        if (DialogueConfirmationSuppression.estConfirmee(
+                DialogueConfirmationSuppression.pourSuppressionTache(cible))) {
             try {
-                tacheDAO.supprimer(cible.getIdTache());
+                tacheService.supprimer(cible.getIdTache());
                 if (cible == tacheSelectionnee) {
                     viderFormulaire();
                 }
                 chargerTaches();
-                // Itération 3 : la suppression d'une tâche modifie la répartition.
+                ToastNotification.show(tacheTable, "Tâche supprimée.");
                 BusEvenementsDonnees.getInstance().notifier(
                         BusEvenementsDonnees.TypeEvenement.TACHE);
-            } catch (SQLException exception) {
+            } catch (DatabaseException | SecurityException exception) {
                 alerte("Suppression impossible : " + exception.getMessage());
             }
         }
@@ -715,9 +782,9 @@ public final class PhaseTacheController {
         }
 
         try {
-            historique.setAll(historiqueDAO.listerParTache(tacheSelectionnee.getIdTache()));
+            historique.setAll(historiqueService.listerParTache(tacheSelectionnee.getIdTache()));
             historiqueList.setItems(historique);
-        } catch (SQLException exception) {
+        } catch (DatabaseException exception) {
             historiqueList.getItems().clear();
             alerte("Historique indisponible : " + exception.getMessage());
         }
@@ -736,6 +803,6 @@ public final class PhaseTacheController {
 
     private void alerte(String texte) {
         messageLabel.setText(texte);
-        messageLabel.setStyle("-fx-text-fill:#B91C1C;");
+        messageLabel.getStyleClass().setAll("feedback-danger");
     }
 }
