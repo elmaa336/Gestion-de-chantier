@@ -2703,3 +2703,52 @@
 .app-shell .scroll-bar .thumb {
     -fx-background-color: #414348;
 }
+
+/* Global project reports */
+.report-page {
+    -fx-background-color: #111214;
+    -fx-padding: 24px;
+}
+.report-header { -fx-padding: 0 0 18px 0; }
+.report-kpis { -fx-padding: 2px 0; }
+.report-kpi {
+    -fx-background-color: #191A1D;
+    -fx-background-radius: 10px;
+    -fx-border-color: #2A2C30;
+    -fx-border-radius: 10px;
+    -fx-padding: 14px 16px;
+    -fx-pref-width: 185px;
+    -fx-min-height: 76px;
+}
+.report-kpi-label { -fx-text-fill: #A1A1AA; -fx-font-size: 11px; }
+.report-kpi-value { -fx-text-fill: #B8C7A1; -fx-font-size: 20px; -fx-font-weight: 700; }
+.report-filters { -fx-padding: 12px; -fx-background-color: #191A1D; -fx-background-radius: 9px; }
+.report-table-container { -fx-padding: 16px; -fx-background-color: #191A1D; -fx-background-radius: 10px; }
+.report-table { -fx-min-height: 280px; }
+.report-page .section-title { -fx-text-fill: #F4F4F5; -fx-font-size: 16px; -fx-font-weight: 700; }
+.report-page .table-column { -fx-alignment: CENTER_LEFT; }
+
+.toast-notification {
+    -fx-background-color: #283128;
+    -fx-border-color: #78916F;
+    -fx-border-width: 1px;
+    -fx-border-radius: 9px;
+    -fx-background-radius: 9px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.42), 18, 0.18, 0, 5);
+}
+.toast-message { -fx-text-fill: #E5EBDD; -fx-font-size: 13px; -fx-font-weight: 600; }
+.button.toast-action { -fx-background-color: #91A783; -fx-border-color: #91A783; -fx-text-fill: #151816; -fx-padding: 6px 10px; }
+.button.toast-action:hover { -fx-background-color: #A9BA9A; -fx-border-color: #A9BA9A; }
+.table-empty-state { -fx-text-fill: #91938E; -fx-font-size: 13px; }
+.table-row-cell:hover { -fx-background-color: #242922; }
+.table-row-cell:focused:selected,
+.table-row-cell:selected { -fx-background-color: #344034; -fx-text-background-color: #F0F3EC; }
+.button:focused { -fx-border-color: #91A783; -fx-effect: dropshadow(gaussian, rgba(145, 167, 131, 0.24), 7, 0.15, 0, 0); }
+.text-field:focused,
+.password-field:focused,
+.combo-box:focused,
+.date-picker:focused,
+.spinner:focused { -fx-border-color: #91A783; -fx-effect: dropshadow(gaussian, rgba(145, 167, 131, 0.2), 6, 0.12, 0, 0); }
+.nav-item:hover { -fx-background-color: #252A24; }
+.nav-item:focused { -fx-border-color: #91A783; }
+.input-invalid { -fx-border-color: #C87972; -fx-border-width: 1.5px; -fx-effect: dropshadow(gaussian, rgba(200, 121, 114, 0.16), 5, 0.1, 0, 0); }

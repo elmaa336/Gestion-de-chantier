@@ -13,6 +13,7 @@ import com.chantier.stock.view.MaterielView;
 import com.chantier.stock.view.DepensesView;
 import com.chantier.stock.view.Ui;
 import com.chantier.view.TableContextMenuSupport;
+import com.chantier.view.ToastNotification;
 
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
@@ -191,11 +192,11 @@ public class MainController {
     private void handleNotifications() {
         try {
             long count = dashboardService.charger().criticalMaterials();
-            showInfo("Notifications", count == 0
+            ToastNotification.show(contentArea, count == 0
                     ? "Aucune alerte de stock critique."
                     : count + " article(s) ont atteint leur seuil minimum de stock.");
         } catch (DatabaseException | RuntimeException e) {
-            showInfo("Notifications", "Impossible de charger les alertes : " + e.getMessage());
+            showUserError("Notifications indisponibles", e.getMessage());
         }
     }
 
@@ -219,6 +220,7 @@ public class MainController {
             case "ouvriers" -> showOuvriers();
             case "materiaux" -> showStockEtMateriel();
             case "depenses" -> showDepenses();
+            case "rapports" -> showRapports();
             default -> showPlaceholder(route);
         }
     }
@@ -346,6 +348,22 @@ alert.setContentText(
         }
     }
 
+    private void showRapports() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource(
+                    "/com/chantier/view/fxml/RapportView.fxml"));
+            Parent view = loader.load();
+            contentArea.getChildren().setAll(view);
+        } catch (IOException | RuntimeException e) {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            applyWorkspaceDialogTheme(alert);
+            alert.setTitle("Rapports");
+            alert.setHeaderText("Impossible d'ouvrir la synthèse des chantiers");
+            alert.setContentText(e.getMessage());
+            alert.showAndWait();
+        }
+    }
+
     private void setActiveNavigation(String route) {
 
         for (Node node : sidebarNav.getChildren()) {
@@ -400,6 +418,7 @@ alert.setContentText(
             case "ouvriers" -> "Équipes / Personnel & Ouvriers";
             case "materiaux" -> "Ressources / Matériel & Stocks";
             case "depenses" -> "Finances / Dépenses";
+            case "rapports" -> "Finances / Rapports & Synthèse";
             default -> "Tableau de bord";
         };
     }
@@ -759,7 +778,7 @@ alert.setContentText(
 
     private void openAttendanceDialog(DashboardService.DashboardSnapshot data) {
         if (sessionUtilisateur == null) {
-            showInfo("Pointage", "Une session utilisateur est nécessaire pour enregistrer un pointage.");
+            showUserError("Pointage impossible", "Une session utilisateur est nécessaire pour enregistrer un pointage.");
             return;
         }
         List<DashboardService.ProjectSummary> activeProjects = data == null ? List.of() : data.projects().stream()
@@ -767,7 +786,7 @@ alert.setContentText(
                         && project.chantier().getEtat().equalsIgnoreCase("En cours"))
                 .toList();
         if (activeProjects.isEmpty()) {
-            showInfo("Pointage", "Aucun chantier en cours n'est disponible pour le pointage.");
+            ToastNotification.show(contentArea, "Aucun chantier en cours n'est disponible pour le pointage.");
             return;
         }
 
@@ -809,7 +828,7 @@ alert.setContentText(
                 if (!workerBox.getItems().isEmpty()) workerBox.getSelectionModel().selectFirst();
             } catch (DatabaseException e) {
                 workerBox.getItems().clear();
-                showInfo("Pointage", "Impossible de charger les ouvriers affectés : " + e.getMessage());
+                showUserError("Chargement du pointage impossible", e.getMessage());
             }
         };
         projectBox.setOnAction(event -> refreshWorkers.run());
@@ -840,23 +859,23 @@ alert.setContentText(
             DashboardService.ProjectSummary project = projectBox.getValue();
             Ouvrier worker = workerBox.getValue();
             if (project == null || worker == null) {
-                showInfo("Pointage", "Choisissez un chantier et un ouvrier affecté.");
+                showUserError("Pointage incomplet", "Choisissez un chantier et un ouvrier affecté.");
                 return;
             }
             try {
                 dashboardService.enregistrerPointage(worker.getIdOuvrier(), project.chantier().getIdChantier(),
                         sessionUtilisateur.getIdUser(), statusBox.getValue(), BigDecimal.valueOf(hours.getValue()));
-                showInfo("Pointage enregistré", worker.getNom() + " " + worker.getPrenom()
+                ToastNotification.show(contentArea, "Pointage enregistré pour " + worker.getNom() + " " + worker.getPrenom()
                         + " : " + statusBox.getValue().toLowerCase(Locale.FRENCH) + ".");
                 showDashboard();
             } catch (DatabaseException | IllegalArgumentException e) {
-                showInfo("Erreur de pointage", e.getMessage());
+                showUserError("Erreur de pointage", e.getMessage());
             }
         }
     }
 
     private void showPdfUnavailable() {
-        showInfo("Rapport PDF", "L'export PDF n'est pas encore intégré. Les indicateurs du tableau de bord utilisent les données actuelles de la base.");
+        ToastNotification.show(contentArea, "L'export PDF n'est pas encore intégré.");
     }
 
     private void showInfo(String title, String message) {
@@ -1212,8 +1231,7 @@ alert.setContentText(
     }
 
     private void showUtilisateurDetails(Utilisateur utilisateur) {
-        showInfo(
-                "Détails de l'utilisateur",
+        ToastNotification.show(utilisateurTable,
                 "Nom : " + utilisateur.getNom()
                         + "\nIdentifiant : " + utilisateur.getLogin()
                         + "\nRôle : " + roleNames.getOrDefault(
@@ -1456,6 +1474,11 @@ alert.setContentText(
 
     private void deleteUtilisateur() {
 
+        if (!UserSession.getInstance().isAdmin()) {
+            showUserError("Accès refusé", "La suppression est réservée aux administrateurs.");
+            return;
+        }
+
         if (selectedUtilisateur == null) {
 
             showUserError(
@@ -1518,14 +1541,19 @@ alert.setContentText(
 
     private boolean validateForm(boolean passwordRequired) {
 
-        if (
-                nomField.getText().isBlank()
-                        || loginField.getText().isBlank()
-        ) {
+        clearInvalidFormFields();
+
+        if (nomField.getText().isBlank()) {
+            invalidField(nomField);
+            showUserError("Informations incomplètes", "Le nom complet est obligatoire.");
+            return false;
+        }
+        if (loginField.getText().isBlank()) {
+            invalidField(loginField);
 
             showUserError(
                     "Informations incomplètes",
-                    "Le nom et l'identifiant sont obligatoires."
+                    "L'identifiant est obligatoire."
             );
 
             return false;
@@ -1535,6 +1563,7 @@ alert.setContentText(
                 passwordRequired
                         && passwordField.getText().isBlank()
         ) {
+            invalidField(passwordField);
 
             showUserError(
                     "Informations incomplètes",
@@ -1545,6 +1574,7 @@ alert.setContentText(
         }
 
         if (roleBox.getValue() == null) {
+            invalidField(roleBox);
 
             showUserError(
                     "Rôle manquant",
@@ -1620,6 +1650,7 @@ alert.setContentText(
         );
 
         roleBox.getSelectionModel().clearSelection();
+        clearInvalidFormFields();
         actifCheckBox.setSelected(true);
 
         formModeLabel.setText("Nouvel utilisateur");
@@ -1627,6 +1658,18 @@ alert.setContentText(
         deleteButton.setDisable(true);
 
         setFormFeedback("", false);
+    }
+
+    private void invalidField(javafx.scene.control.Control control) {
+        if (!control.getStyleClass().contains("input-invalid")) control.getStyleClass().add("input-invalid");
+        control.requestFocus();
+    }
+
+    private void clearInvalidFormFields() {
+        if (nomField == null) return;
+        for (javafx.scene.control.Control control : new javafx.scene.control.Control[]{nomField, loginField, passwordField, roleBox}) {
+            control.getStyleClass().remove("input-invalid");
+        }
     }
 
     private void setFormFeedback(
@@ -1653,6 +1696,7 @@ alert.setContentText(
                             ? "feedback-success"
                             : "feedback-danger"
             );
+            if (success) ToastNotification.show(statusLabel, message);
         }
     }
 

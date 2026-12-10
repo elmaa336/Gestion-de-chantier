@@ -7,12 +7,16 @@ import com.chantier.service.OuvrierService;
 import com.chantier.util.DatabaseException;
 import com.chantier.util.UserSession;
 import com.chantier.view.TableContextMenuSupport;
+import com.chantier.view.ToastNotification;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
+import java.util.Locale;
 
 
 public class OuvrierController {
@@ -28,6 +32,7 @@ public class OuvrierController {
 
     @FXML private TableView<Ouvrier> ouvrierTable;
     @FXML private Button deleteButton;
+    @FXML private TextField searchField;
 
     @FXML private TableColumn<Ouvrier, Integer> idColumn;
     @FXML private TableColumn<Ouvrier, String> nomColumn;
@@ -81,7 +86,17 @@ public class OuvrierController {
                 )
         );
 
-        ouvrierTable.setItems(listeOuvriers);
+        FilteredList<Ouvrier> filtered = new FilteredList<>(listeOuvriers, item -> true);
+        SortedList<Ouvrier> sorted = new SortedList<>(filtered);
+        sorted.comparatorProperty().bind(ouvrierTable.comparatorProperty());
+        ouvrierTable.setItems(sorted);
+        searchField.textProperty().addListener((obs, oldValue, newValue) -> {
+            String query = newValue == null ? "" : newValue.trim().toLowerCase(Locale.ROOT);
+            filtered.setPredicate(worker -> query.isEmpty() || String.join(" ",
+                    worker.getNom(), worker.getPrenom(), worker.getCin(),
+                    String.valueOf(worker.getTelephone()), String.valueOf(worker.getIdQualification()))
+                    .toLowerCase(Locale.ROOT).contains(query));
+        });
         TableContextMenuSupport.install(
                 ouvrierTable,
                 this::afficherDetailsOuvrier,
@@ -153,7 +168,7 @@ public class OuvrierController {
 
         try {
             if (ouvrierService.ajouter(ouvrier)) {
-                afficherMessage("Ouvrier ajoutÃ© avec succÃ¨s.");
+                ToastNotification.show(ouvrierTable, "Ouvrier ajouté avec succès.");
                 viderChamps();
                 afficherOuvriers();
             }
@@ -194,7 +209,7 @@ public class OuvrierController {
 
         try {
             if (ouvrierService.modifier(selection)) {
-                afficherMessage("Ouvrier modifiÃ© avec succÃ¨s.");
+                ToastNotification.show(ouvrierTable, "Ouvrier modifié avec succès.");
                 viderChamps();
                 afficherOuvriers();
             }
@@ -208,6 +223,11 @@ public class OuvrierController {
     @FXML
     public void supprimerOuvrier() {
 
+        if (!UserSession.getInstance().isAdmin()) {
+            afficherErreur("Suppression réservée aux administrateurs.", new SecurityException("Accès refusé."));
+            return;
+        }
+
         Ouvrier selection = ouvrierTable.getSelectionModel()
                 .getSelectedItem();
 
@@ -218,8 +238,8 @@ public class OuvrierController {
 
         Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
         confirmation.setTitle("Confirmation");
-        confirmation.setHeaderText("Supprimer cet ouvrier ?");
-        confirmation.setContentText(selection.getNom());
+        confirmation.setHeaderText("Supprimer « " + selection.getPrenom() + " " + selection.getNom() + " » ?");
+        confirmation.setContentText("Cette suppression est définitive.");
         TableContextMenuSupport.styleDialog(confirmation);
 
         if (confirmation.showAndWait().orElse(ButtonType.CANCEL)
@@ -228,7 +248,7 @@ public class OuvrierController {
             try {
                 if (ouvrierService.supprimer(selection.getIdOuvrier())) {
 
-                    afficherMessage("Ouvrier supprimÃ©.");
+                    ToastNotification.show(ouvrierTable, "Ouvrier supprimé.");
                     viderChamps();
                     afficherOuvriers();
                 }
@@ -270,18 +290,12 @@ public class OuvrierController {
     }
 
     private void afficherDetailsOuvrier(Ouvrier ouvrier) {
-        Alert details = new Alert(Alert.AlertType.INFORMATION);
-        details.setTitle("Détails de l'ouvrier");
-        details.setHeaderText((ouvrier.getPrenom() + " " + ouvrier.getNom()).trim());
-        details.setContentText(
-                "CIN : " + ouvrier.getCin()
+        ToastNotification.show(ouvrierTable, (ouvrier.getPrenom() + " " + ouvrier.getNom()).trim()
+                + " · CIN : " + ouvrier.getCin()
                         + "\nTéléphone : " + ouvrier.getTelephone()
                         + "\nSalaire / jour : " + ouvrier.getSalaireJour()
                         + "\nQualification : " + ouvrier.getIdQualification()
-                        + "\nStatut : " + (ouvrier.isActif() ? "Actif" : "Inactif")
-        );
-        TableContextMenuSupport.styleDialog(details);
-        details.showAndWait();
+                        + "\nStatut : " + (ouvrier.isActif() ? "Actif" : "Inactif"));
     }
 
     // Vider les champs
@@ -298,19 +312,25 @@ public class OuvrierController {
         actifCheck.setSelected(true);
 
         ouvrierTable.getSelectionModel().clearSelection();
+        for (Control control : new Control[]{nomField, prenomField, cinField, telephoneField, salaireField, qualificationCombo}) {
+            control.getStyleClass().remove("input-invalid");
+        }
     }
 
     // VÃ©rifier les champs
     private boolean champsValides() {
-
-        if (nomField.getText().isBlank()
-                || prenomField.getText().isBlank()
-                || cinField.getText().isBlank()
-                || telephoneField.getText().isBlank()
-                || salaireField.getText().isBlank()
-                || qualificationCombo.getValue() == null) {
-
-            afficherMessage("Remplissez tous les champs.");
+        for (Control control : new Control[]{nomField, prenomField, cinField, telephoneField, salaireField, qualificationCombo}) {
+            control.getStyleClass().remove("input-invalid");
+        }
+        TextField[] required = {nomField, prenomField, cinField, telephoneField, salaireField};
+        for (TextField field : required) {
+            if (field.getText() == null || field.getText().isBlank()) {
+                validationError(field, "Remplissez tous les champs obligatoires.");
+                return false;
+            }
+        }
+        if (qualificationCombo.getValue() == null) {
+            validationError(qualificationCombo, "Choisissez une qualification.");
             return false;
         }
 
@@ -319,20 +339,26 @@ public class OuvrierController {
                     salaireField.getText().trim());
 
             if (salaire < 0) {
-                afficherMessage("Le salaire doit Ãªtre positif.");
+                validationError(salaireField, "Le salaire doit être positif.");
                 return false;
             }
 
         } catch (NumberFormatException e) {
-            afficherMessage("Le salaire doit Ãªtre un nombre valide.");
+            validationError(salaireField, "Le salaire doit être un nombre valide.");
             return false;
         }
 
         return true;
     }
 
+    private void validationError(Control control, String message) {
+        control.getStyleClass().add("input-invalid");
+        control.requestFocus();
+        afficherMessage(message);
+    }
+
     private void afficherMessage(String message) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setContentText(message);
         TableContextMenuSupport.styleDialog(alert);
         alert.showAndWait();

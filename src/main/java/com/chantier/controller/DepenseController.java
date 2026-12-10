@@ -11,9 +11,11 @@ import com.chantier.service.DepenseService;
 import com.chantier.util.DatabaseException;
 import com.chantier.util.UserSession;
 import com.chantier.view.TableContextMenuSupport;
+import com.chantier.view.ToastNotification;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Locale;
 
 public class DepenseController {
 
@@ -23,6 +25,7 @@ public class DepenseController {
     @FXML private TextField libelleField;
     @FXML private TextField montantField;
     @FXML private DatePicker datePicker;
+    @FXML private TextField searchField;
 
     @FXML private TableView<Depense> depenseTable;
     @FXML private Button deleteButton;
@@ -32,6 +35,8 @@ public class DepenseController {
     @FXML private TableColumn<Depense, LocalDate> dateColumn;
 
     private final DepenseService depenseService = new DepenseService();
+    private final javafx.collections.ObservableList<Depense> depenses = FXCollections.observableArrayList();
+    private javafx.collections.transformation.FilteredList<Depense> filteredDepenses;
 
     @FXML
     public void initialize() {
@@ -64,6 +69,19 @@ public class DepenseController {
         );
 
         datePicker.setValue(LocalDate.now());
+        filteredDepenses = new javafx.collections.transformation.FilteredList<>(depenses, item -> true);
+        var sorted = new javafx.collections.transformation.SortedList<>(filteredDepenses);
+        sorted.comparatorProperty().bind(depenseTable.comparatorProperty());
+        depenseTable.setItems(sorted);
+        searchField.textProperty().addListener((obs, oldValue, newValue) -> {
+            String query = newValue == null ? "" : newValue.trim().toLowerCase(Locale.ROOT);
+            filteredDepenses.setPredicate(depense -> query.isEmpty() || String.join(" ",
+                    String.valueOf(depense.getIdDepense()), depense.getLibelle(),
+                    String.valueOf(depense.getIdChantier()), String.valueOf(depense.getIdCategorie()),
+                    String.valueOf(depense.getDateDepense()), String.valueOf(depense.getMontant()))
+                    .toLowerCase(Locale.ROOT).contains(query));
+        });
+
         TableContextMenuSupport.install(
             depenseTable,
             this::afficherDetailsDepense,
@@ -120,6 +138,8 @@ public class DepenseController {
             return valeur;
 
         } catch (NumberFormatException e) {
+            marquerInvalide(champ);
+            champ.requestFocus();
             throw new IllegalArgumentException(
                 nom + " doit Ãªtre un entier positif."
             );
@@ -128,15 +148,22 @@ public class DepenseController {
 
     private Depense lireFormulaire() {
 
+        for (Control control : new Control[]{idChantierField, idCategorieField, idUserField,
+                libelleField, montantField, datePicker}) control.getStyleClass().remove("input-invalid");
+
         String libelle = libelleField.getText().trim();
 
         if (libelle.isEmpty()) {
+            marquerInvalide(libelleField);
+            libelleField.requestFocus();
             throw new IllegalArgumentException(
                 "Le libellÃ© est obligatoire."
             );
         }
 
         if (datePicker.getValue() == null) {
+            marquerInvalide(datePicker);
+            datePicker.requestFocus();
             throw new IllegalArgumentException(
                 "Choisis une date."
             );
@@ -150,12 +177,16 @@ public class DepenseController {
             );
 
         } catch (NumberFormatException e) {
+            marquerInvalide(montantField);
+            montantField.requestFocus();
             throw new IllegalArgumentException(
                 "Le montant doit Ãªtre un nombre valide."
             );
         }
 
         if (montant.signum() <= 0) {
+            marquerInvalide(montantField);
+            montantField.requestFocus();
             throw new IllegalArgumentException(
                 "Le montant doit Ãªtre supÃ©rieur Ã  zÃ©ro."
             );
@@ -194,7 +225,7 @@ public class DepenseController {
             );
 
             if (succes) {
-                afficherInfo("DÃ©pense ajoutÃ©e avec succÃ¨s.");
+                ToastNotification.show(depenseTable, "Dépense ajoutée avec succès.");
                 effacer();
                 actualiser();
 
@@ -230,7 +261,7 @@ public class DepenseController {
             boolean succes = depenseService.modifier(depense);
 
             if (succes) {
-                afficherInfo("DÃ©pense modifiÃ©e avec succÃ¨s.");
+                ToastNotification.show(depenseTable, "Dépense modifiée avec succès.");
                 effacer();
                 actualiser();
 
@@ -246,6 +277,11 @@ public class DepenseController {
     @FXML
     private void supprimer() {
 
+        if (!UserSession.getInstance().isAdmin()) {
+            afficherErreur("Suppression réservée aux administrateurs.");
+            return;
+        }
+
         Depense selection =
             depenseTable.getSelectionModel().getSelectedItem();
 
@@ -258,7 +294,7 @@ public class DepenseController {
 
         Alert confirmation = new Alert(
             Alert.AlertType.CONFIRMATION,
-            "Supprimer cette dÃ©pense ?",
+            "Supprimer « " + selection.getLibelle() + " » ?",
             ButtonType.OK,
             ButtonType.CANCEL
         );
@@ -273,7 +309,7 @@ public class DepenseController {
 
         try {
             if (depenseService.supprimer(selection.getIdDepense())) {
-                afficherInfo("Dépense supprimée avec succès.");
+                ToastNotification.show(depenseTable, "Dépense supprimée avec succès.");
                 effacer();
                 actualiser();
             } else {
@@ -288,11 +324,7 @@ public class DepenseController {
     private void actualiser() {
 
         try {
-            depenseTable.setItems(
-                FXCollections.observableArrayList(
-                    depenseService.afficherToutes()
-                )
-            );
+            depenses.setAll(depenseService.afficherToutes());
         } catch (DatabaseException exception) {
             afficherErreur(exception.getMessage());
         }
@@ -307,11 +339,7 @@ public class DepenseController {
                 "ID chantier"
             );
 
-            depenseTable.setItems(
-                FXCollections.observableArrayList(
-                    depenseService.afficherParChantier(idChantier)
-                )
-            );
+            depenses.setAll(depenseService.afficherParChantier(idChantier));
 
         } catch (IllegalArgumentException | DatabaseException e) {
             afficherErreur(e.getMessage());
@@ -331,6 +359,8 @@ public class DepenseController {
         libelleField.clear();
         montantField.clear();
         datePicker.setValue(LocalDate.now());
+        for (Control control : new Control[]{idChantierField, idCategorieField, idUserField,
+                libelleField, montantField, datePicker}) control.getStyleClass().remove("input-invalid");
     }
 
     private void afficherErreur(String message) {
@@ -343,28 +373,20 @@ public class DepenseController {
         alert.showAndWait();
     }
 
-    private void afficherInfo(String message) {
+    private void marquerInvalide(Control control) {
+        if (!control.getStyleClass().contains("input-invalid")) control.getStyleClass().add("input-invalid");
+    }
 
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Gestion des dÃ©penses");
-        alert.setHeaderText(null);
-        alert.setContentText(message);
-        TableContextMenuSupport.styleDialog(alert);
-        alert.showAndWait();
+    private void afficherInfo(String message) {
+        ToastNotification.show(depenseTable, message);
     }
 
     private void afficherDetailsDepense(Depense depense) {
-        Alert details = new Alert(Alert.AlertType.INFORMATION);
-        details.setTitle("Détails de la dépense");
-        details.setHeaderText(depense.getLibelle());
-        details.setContentText(
-            "Montant : " + depense.getMontant() + " DH"
+        ToastNotification.show(depenseTable, depense.getLibelle()
+                + " · Montant : " + depense.getMontant() + " DH"
                 + "\nDate : " + depense.getDateDepense()
                 + "\nChantier : " + depense.getIdChantier()
                 + "\nCatégorie : " + depense.getIdCategorie()
-                + "\nUtilisateur : " + depense.getIdUser()
-        );
-        TableContextMenuSupport.styleDialog(details);
-        details.showAndWait();
+                + "\nUtilisateur : " + depense.getIdUser());
     }
 }

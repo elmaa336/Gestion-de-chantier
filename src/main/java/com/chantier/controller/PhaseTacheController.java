@@ -13,6 +13,7 @@ import com.chantier.util.DatabaseException;
 import com.chantier.util.SessionManager;
 import com.chantier.util.UserSession;
 import com.chantier.view.TableContextMenuSupport;
+import com.chantier.view.ToastNotification;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -450,6 +451,7 @@ public final class PhaseTacheController {
                                 "A faire"
                         ));
                         charger();
+                        ToastNotification.show(phaseTable, "Phase ajoutée avec succès.");
                     } catch (DatabaseException exception) {
                         alerte("Création impossible : " + exception.getMessage());
                     }
@@ -457,6 +459,10 @@ public final class PhaseTacheController {
     }
 
     private void supprimerPhase() {
+        if (!UserSession.getInstance().isAdmin()) {
+            alerte("La suppression des phases est réservée aux administrateurs.");
+            return;
+        }
         Phase phase = phaseTable.getSelectionModel().getSelectedItem();
         if (phase == null) {
             return;
@@ -477,6 +483,7 @@ public final class PhaseTacheController {
                 phaseService.supprimer(phase.getIdPhase());
                 phaseSelectionnee = null;
                 charger();
+                ToastNotification.show(phaseTable, "Phase « " + phase.getNom() + " » supprimée.");
             }
         } catch (DatabaseException | SecurityException exception) {
             alerte("Suppression impossible : " + exception.getMessage());
@@ -484,18 +491,11 @@ public final class PhaseTacheController {
     }
 
     private void afficherDetailsPhase(Phase phase) {
-        Alert details = new Alert(Alert.AlertType.INFORMATION);
-        details.setTitle("Détails de la phase");
-        details.setHeaderText(phase.getNom());
-        details.setContentText(
-                "Ordre : " + phase.getOrdre()
+        ToastNotification.show(phaseTable, phase.getNom() + " · Ordre : " + phase.getOrdre()
                         + "\nÉtat : " + phase.getEtat()
                         + "\nDébut : " + valeurOuTiret(phase.getDateDebut())
                         + "\nFin prévue : " + valeurOuTiret(phase.getDateFinPrevue())
-                        + "\nAvancement : " + phase.calculerAvancement() + " %"
-        );
-        TableContextMenuSupport.styleDialog(details);
-        details.showAndWait();
+                        + "\nAvancement : " + phase.calculerAvancement() + " %");
     }
 
     private void modifierPhase(Phase phase) {
@@ -515,6 +515,7 @@ public final class PhaseTacheController {
                     try {
                         if (phaseService.modifier(phase)) {
                             charger();
+                            ToastNotification.show(phaseTable, "Phase modifiée avec succès.");
                         } else {
                             phase.setNom(ancienNom);
                             alerte("Aucune modification de la phase n'a été enregistrée.");
@@ -527,18 +528,12 @@ public final class PhaseTacheController {
     }
 
     private void afficherDetailsTache(Tache tache) {
-        Alert details = new Alert(Alert.AlertType.INFORMATION);
-        details.setTitle("Détails de la tâche");
-        details.setHeaderText(tache.getTitre());
-        details.setContentText(
-                "Responsable : " + Optional.ofNullable(tache.getNomResponsable()).orElse("Non attribué")
+        ToastNotification.show(tacheTable, tache.getTitre() + " · Responsable : "
+                        + Optional.ofNullable(tache.getNomResponsable()).orElse("Non attribué")
                         + "\nDébut : " + valeurOuTiret(tache.getDateDebut())
                         + "\nFin prévue : " + valeurOuTiret(tache.getDateFinPrevue())
                         + "\nÉtat : " + tache.getStatut()
-                        + "\nAvancement : " + tache.getAvancement() + " %"
-        );
-        TableContextMenuSupport.styleDialog(details);
-        details.showAndWait();
+                        + "\nAvancement : " + tache.getAvancement() + " %");
     }
 
     private String valeurOuTiret(Object valeur) {
@@ -576,13 +571,21 @@ public final class PhaseTacheController {
             return;
         }
 
+        titreField.getStyleClass().remove("input-invalid");
+        responsableField.getStyleClass().remove("input-invalid");
+        debutPicker.getStyleClass().remove("input-invalid");
+        finPicker.getStyleClass().remove("input-invalid");
         String titre = titreField.getText() == null ? "" : titreField.getText().trim();
         if (titre.isEmpty()) {
+            titreField.getStyleClass().add("input-invalid");
+            titreField.requestFocus();
             alerte("Le titre de la tâche est obligatoire.");
             return;
         }
 
         if (!responsableField.getText().isBlank() && responsableSelectionne == null) {
+            responsableField.getStyleClass().add("input-invalid");
+            responsableField.requestFocus();
             alerte("Choisissez un ouvrier dans les suggestions.");
             return;
         }
@@ -590,6 +593,8 @@ public final class PhaseTacheController {
         LocalDate debut = debutPicker.getValue();
         LocalDate fin = finPicker.getValue();
         if (debut != null && fin != null && fin.isBefore(debut)) {
+            finPicker.getStyleClass().add("input-invalid");
+            finPicker.requestFocus();
             alerte("La date de fin doit être postérieure à la date de début.");
             return;
         }
@@ -621,18 +626,19 @@ public final class PhaseTacheController {
                 );
             }
 
-            int idTacheEnregistree = tache.getIdTache();
             chargerTaches();
-            taches.stream()
-                    .filter(element -> element.getIdTache() == idTacheEnregistree)
-                    .findFirst()
-                    .ifPresent(tacheTable.getSelectionModel()::select);
+            ToastNotification.show(tacheTable, "Tâche enregistrée avec succès.");
+            viderFormulaire();
         } catch (DatabaseException exception) {
             alerte("Enregistrement impossible : " + exception.getMessage());
         }
     }
 
     private void supprimerTache() {
+        if (!UserSession.getInstance().isAdmin()) {
+            alerte("La suppression des tâches est réservée aux administrateurs.");
+            return;
+        }
         Tache tache = tacheSelectionnee;
         if (tache == null) {
             return;
@@ -640,7 +646,7 @@ public final class PhaseTacheController {
 
         Alert confirmation = new Alert(
                 Alert.AlertType.CONFIRMATION,
-                "Supprimer cette tâche ?",
+                "Supprimer « " + tache.getTitre() + " » ?",
                 ButtonType.OK,
                 ButtonType.CANCEL
         );
@@ -650,6 +656,7 @@ public final class PhaseTacheController {
                 tacheService.supprimer(tache.getIdTache());
                 viderFormulaire();
                 chargerTaches();
+                ToastNotification.show(tacheTable, "Tâche supprimée.");
             } catch (DatabaseException | SecurityException exception) {
                 alerte("Suppression impossible : " + exception.getMessage());
             }

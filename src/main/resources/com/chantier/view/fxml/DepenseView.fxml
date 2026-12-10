@@ -2,7 +2,8 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<VBox xmlns:fx="http://javafx.com/fxml"
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.chantier.controller.DepenseController"
       spacing="16"
       alignment="TOP_CENTER"
@@ -63,6 +64,8 @@
         </HBox>
     </VBox>
 
+    <TextField fx:id="searchField" promptText="Rechercher une dépense…"
+               styleClass="form-input" />
     <TableView fx:id="depenseTable"
                prefHeight="300"
                styleClass="data-table"

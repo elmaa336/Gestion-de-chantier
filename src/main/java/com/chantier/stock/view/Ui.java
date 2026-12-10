@@ -4,6 +4,7 @@ import javafx.geometry.Insets;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
+import com.chantier.view.ToastNotification;
 import java.net.URL;
 import java.util.Optional;
 
@@ -49,11 +50,7 @@ public final class Ui {
     }
 
     public static void info(String message) {
-        Alert a = new Alert(Alert.AlertType.INFORMATION,message,ButtonType.OK);
-        a.setTitle("Information");
-        a.setHeaderText(null);
-        styliser(a);
-        a.showAndWait();
+        ToastNotification.show(message);
     }
 
     public static boolean confirmer(String message) {

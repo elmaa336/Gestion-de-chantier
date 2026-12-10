@@ -94,8 +94,8 @@ styleClass="root">
                     <Label text="Liste des ouvriers"
                            styleClass="section-title"/>
                     <Region HBox.hgrow="ALWAYS"/>
-                    <Label text="Gestion de la main-d'œuvre"
-                           styleClass="page-subtitle"/>
+                    <TextField fx:id="searchField" promptText="Rechercher un ouvrier…"
+                               styleClass="form-input" prefWidth="240"/>
                 </HBox>
 
                 <TableView fx:id="ouvrierTable"

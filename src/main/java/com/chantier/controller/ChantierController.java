@@ -5,6 +5,7 @@ import com.chantier.service.ChantierService;
 import com.chantier.util.DatabaseException;
 import com.chantier.util.UserSession;
 import com.chantier.view.TableContextMenuSupport;
+import com.chantier.view.ToastNotification;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
@@ -123,6 +124,10 @@ public class ChantierController {
     }
 
     private void afficherAlerte(Alert.AlertType type, String message) {
+        if (type == Alert.AlertType.INFORMATION) {
+            ToastNotification.show(chantierTable, message);
+            return;
+        }
         Alert alert = new Alert(type, message);
         alert.setTitle(type == Alert.AlertType.ERROR ? "Erreur" : "Phases et tâches");
         alert.setHeaderText(type == Alert.AlertType.ERROR
@@ -222,21 +227,15 @@ public class ChantierController {
     }
 
     private void afficherDetailsChantier(Chantier chantier) {
-        Alert details = new Alert(Alert.AlertType.INFORMATION);
-        details.setTitle("Détails du chantier");
-        details.setHeaderText(chantier.getNom());
-        details.setContentText(
-                "Client : " + valeurOuTiret(chantier.getClient())
+        ToastNotification.show(chantierTable,
+                chantier.getNom() + " · Client : " + valeurOuTiret(chantier.getClient())
                         + "\nAdresse : " + valeurOuTiret(chantier.getAdresse())
                         + "\nBudget prévisionnel : "
                         + (chantier.getBudgetPrevisionnel() == null
                                 ? "—"
                                 : chantier.getBudgetPrevisionnel() + " DH")
                         + "\nÉtat : " + valeurOuTiret(chantier.getEtat())
-                        + "\nAvancement : " + chantier.getAvancement() + " %"
-        );
-        TableContextMenuSupport.styleDialog(details);
-        details.showAndWait();
+                        + "\nAvancement : " + chantier.getAvancement() + " %");
     }
 
     private String valeurOuTiret(String valeur) {
@@ -280,10 +279,14 @@ public class ChantierController {
                 budget = new BigDecimal(budgetField.getText().trim().replace(",", "."));
                 if (budget.compareTo(BigDecimal.ZERO) < 0) {
                     setFeedback("Le budget ne peut pas être négatif.", false);
+                    markInvalid(budgetField);
+                    budgetField.requestFocus();
                     return;
                 }
             } catch (NumberFormatException e) {
                 setFeedback("Budget invalide (ex : 150000.00).", false);
+                markInvalid(budgetField);
+                budgetField.requestFocus();
                 return;
             }
         }
@@ -292,6 +295,8 @@ public class ChantierController {
         LocalDate fin = dateFinPicker.getValue();
         if (debut != null && fin != null && fin.isBefore(debut)) {
             setFeedback("La date de fin prévue doit être après la date de début.", false);
+            markInvalid(dateFinPicker);
+            dateFinPicker.requestFocus();
             return;
         }
 
@@ -331,6 +336,10 @@ public class ChantierController {
 
     @FXML
     private void handleDelete() {
+        if (!UserSession.getInstance().isAdmin()) {
+            setFeedback("La suppression des chantiers est réservée aux administrateurs.", false);
+            return;
+        }
         if (selectedChantier == null) {
             setFeedback("Sélectionnez un chantier à supprimer.", false);
             return;
@@ -361,8 +370,9 @@ public class ChantierController {
     }
 
     private boolean validateForm() {
+        clearInvalidFields();
         if (nomField.getText() == null || nomField.getText().isBlank()) {
-            setFeedback("Le nom du chantier est obligatoire.", false);
+            validationError(nomField, "Le nom du chantier est obligatoire.");
             return false;
         }
         return true;
@@ -411,6 +421,24 @@ public class ChantierController {
         statusLabel.getStyleClass().removeAll("feedback-success", "feedback-danger", "feedback-info");
         if (!message.isEmpty()) {
             statusLabel.getStyleClass().add(success ? "feedback-success" : "feedback-danger");
+            if (success) ToastNotification.show(statusLabel, message);
+        }
+    }
+
+    private void validationError(javafx.scene.control.Control control, String message) {
+        markInvalid(control);
+        control.requestFocus();
+        setFeedback(message, false);
+    }
+
+    private void markInvalid(javafx.scene.control.Control control) {
+        if (!control.getStyleClass().contains("input-invalid")) control.getStyleClass().add("input-invalid");
+    }
+
+    private void clearInvalidFields() {
+        for (javafx.scene.control.Control control : new javafx.scene.control.Control[]{
+                nomField, clientField, adresseField, budgetField, dateDebutPicker, dateFinPicker, etatBox}) {
+            control.getStyleClass().remove("input-invalid");
         }
     }
 }

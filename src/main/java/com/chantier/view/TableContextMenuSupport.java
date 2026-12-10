@@ -8,11 +8,19 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
+import javafx.scene.control.TextField;
 
 import java.net.URL;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 public final class TableContextMenuSupport {
     private TableContextMenuSupport() {
@@ -51,6 +59,12 @@ public final class TableContextMenuSupport {
         Objects.requireNonNull(delete, "delete");
         Objects.requireNonNull(canEdit, "canEdit");
         Objects.requireNonNull(canDelete, "canDelete");
+
+        if (table.getPlaceholder() == null) {
+            Label empty = new Label("Aucune donnée disponible pour le moment.");
+            empty.getStyleClass().add("table-empty-state");
+            table.setPlaceholder(empty);
+        }
 
         table.setRowFactory(ignored -> {
             TableRow<T> row = new TableRow<>();
@@ -97,8 +111,41 @@ public final class TableContextMenuSupport {
                 table.getSelectionModel().select(row.getItem());
                 updateMenuState.run();
             });
+            row.setOnMouseClicked(event -> {
+                if (event.getClickCount() == 2 && !row.isEmpty() && row.getItem() != null) {
+                    table.getSelectionModel().select(row.getItem());
+                    viewDetails.accept(row.getItem());
+                }
+            });
 
             return row;
+        });
+
+        table.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            T selected = table.getSelectionModel().getSelectedItem();
+            if (selected == null) return;
+            if (event.getCode() == KeyCode.DELETE && canDelete.getAsBoolean()) {
+                delete.accept(selected);
+                event.consume();
+            } else if (event.getCode() == KeyCode.ENTER) {
+                if (canEdit.getAsBoolean()) edit.accept(selected);
+                else viewDetails.accept(selected);
+                event.consume();
+            }
+        });
+    }
+
+    /** Connects live case-insensitive text filtering while preserving column sorting. */
+    public static <T> void installSearch(TableView<T> table, TextField search,
+                                         ObservableList<T> source, Function<T, String> searchableText) {
+        FilteredList<T> filtered = new FilteredList<>(source, item -> true);
+        SortedList<T> sorted = new SortedList<>(filtered);
+        sorted.comparatorProperty().bind(table.comparatorProperty());
+        table.setItems(sorted);
+        search.textProperty().addListener((observable, oldValue, newValue) -> {
+            String query = newValue == null ? "" : newValue.trim().toLowerCase(java.util.Locale.ROOT);
+            filtered.setPredicate(item -> query.isEmpty() || String.valueOf(searchableText.apply(item))
+                    .toLowerCase(java.util.Locale.ROOT).contains(query));
         });
     }
 
