@@ -130,7 +130,7 @@ gestion-de-chantier/
 
 ### Prérequis
 
-- **JDK** installé (version à préciser : 17 ou supérieure recommandée)
+- **JDK 25** (dernière version LTS) installé
 - **MySQL** ou **XAMPP** (MySQL + phpMyAdmin)
 - **MySQL Connector/J** ajouté au projet
 - Un IDE Java : IntelliJ IDEA, Eclipse ou NetBeans
@@ -210,3 +210,16 @@ Pour utiliser l'application sur plusieurs postes du bureau de chantier :
 Projet universitaire · Application de bureau Java · 2026
 
 </div>
+
+## Itération 3 — Dépenses & suivi budgétaire
+
+Un nouvel écran **Suivi budgétaire** est accessible depuis la navigation principale. Il propose :
+- des indicateurs globaux (budget prévisionnel, dépenses réelles, solde et nombre de dépenses) ;
+- une recherche multicritères par chantier, catégorie, fournisseur, dates, montants et texte libre ;
+- des graphiques des dépenses réelles par catégorie, de leur évolution mensuelle et une comparaison budget/dépenses par chantier ;
+- un rapport financier par chantier exportable au format CSV ;
+- des tests unitaires des calculs de solde, de taux de consommation et de dépassement budgétaire.
+
+**Limite du schéma actuel :** la table `categorie_depense` ne contient pas de budget prévisionnel par catégorie. Le graphique compare donc les dépenses réelles par catégorie, tandis que la comparaison budget prévisionnel / dépenses réelles est faite par chantier. Il ne faut pas interpréter un budget global de chantier comme un budget par catégorie.
+
+Pour optimiser les filtres temporels, exécuter une seule fois `Sql/migration_iteration3_budget.sql` sur la base MySQL.

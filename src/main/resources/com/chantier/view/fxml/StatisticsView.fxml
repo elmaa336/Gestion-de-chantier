@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.chart.BarChart?>
+<?import javafx.scene.chart.CategoryAxis?>
+<?import javafx.scene.chart.NumberAxis?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.chantier.controller.StatisticsController"
+            styleClass="root">
+
+    <top>
+        <VBox spacing="8" styleClass="content-area">
+            <Label text="Statistiques des ouvriers"
+                   styleClass="page-title"/>
+            <Label text="Répartition des ouvriers et des pointages"
+                   styleClass="page-subtitle"/>
+        </VBox>
+    </top>
+
+    <center>
+        <ScrollPane fitToWidth="true">
+            <content>
+                <VBox spacing="20" styleClass="content-area">
+
+                    <BarChart fx:id="qualificationChart"
+                              title="Nombre d'ouvriers par qualification"
+                              animated="false"
+                              legendVisible="true"
+                              prefHeight="350">
+
+                        <xAxis>
+                            <CategoryAxis label="Qualification"/>
+                        </xAxis>
+
+                        <yAxis>
+                            <NumberAxis label="Nombre d'ouvriers"
+                                        lowerBound="0"
+                                        tickUnit="1"
+                                        minorTickVisible="false"/>
+                        </yAxis>
+
+                    </BarChart>
+
+                    <BarChart fx:id="pointageChart"
+                              title="Nombre de pointages par statut"
+                              animated="false"
+                              legendVisible="true"
+                              prefHeight="350">
+
+                        <xAxis>
+                            <CategoryAxis label="Statut"/>
+                        </xAxis>
+
+                        <yAxis>
+                            <NumberAxis label="Nombre de pointages"
+                                        lowerBound="0"
+                                        tickUnit="1"
+                                        minorTickVisible="false"/>
+                        </yAxis>
+
+                    </BarChart>
+                    <BarChart fx:id="chantierChart"
+          title="Nombre d'ouvriers par chantier"
+          animated="false"
+          legendVisible="true"
+          prefHeight="350">
+
+    <xAxis>
+        <CategoryAxis label="Chantier"/>
+    </xAxis>
+
+    <yAxis>
+        <NumberAxis label="Nombre d'ouvriers"
+                    lowerBound="0"
+                    tickUnit="1"
+                    minorTickVisible="false"/>
+    </yAxis>
+
+</BarChart>
+
+                </VBox>
+            </content>
+        </ScrollPane>
+    </center>
+
+</BorderPane>

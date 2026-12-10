@@ -8,7 +8,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class OuvrierDAO {
     /** Lister les ouvriers disponibles pour les autres modules de l'application. */
@@ -155,4 +157,44 @@ public class OuvrierDAO {
 
         return null;
     }
+    /** Statistiques du nombre d'ouvriers par qualification. */
+    public Map<String, Integer> statistiquesParQualification(Connection connection)
+            throws SQLException {
+        String sql = """
+            SELECT q.libelle AS qualification, COUNT(o.id_ouvrier) AS total
+            FROM qualification q
+            LEFT JOIN ouvrier o ON o.id_qualification = q.id_qualification
+            GROUP BY q.id_qualification, q.libelle
+            ORDER BY q.libelle
+            """;
+        Map<String, Integer> statistiques = new LinkedHashMap<>();
+        try (PreparedStatement ps = connection.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                statistiques.put(rs.getString("qualification"), rs.getInt("total"));
+            }
+        }
+        return statistiques;
+    }
+
+    /** Statistiques du nombre d'ouvriers affectes par chantier. */
+    public Map<String, Integer> statistiquesParChantier(Connection connection)
+            throws SQLException {
+        String sql = """
+            SELECT c.nom AS chantier, COUNT(DISTINCT a.id_ouvrier) AS total
+            FROM chantier c
+            LEFT JOIN affectation a ON a.id_chantier = c.id_chantier
+            GROUP BY c.id_chantier, c.nom
+            ORDER BY c.nom
+            """;
+        Map<String, Integer> statistiques = new LinkedHashMap<>();
+        try (PreparedStatement ps = connection.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                statistiques.put(rs.getString("chantier"), rs.getInt("total"));
+            }
+        }
+        return statistiques;
+    }
+
 }

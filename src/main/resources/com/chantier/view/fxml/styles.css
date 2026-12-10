@@ -220,3 +220,14 @@
     -fx-border-radius: 6px;
     -fx-text-fill: #B91C1C;
 }
+
+/* Iteration 3 — Budget analytics */
+.card-title {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #17233B;
+}
+.chart {
+    -fx-padding: 8px;
+    -fx-background-color: transparent;
+}

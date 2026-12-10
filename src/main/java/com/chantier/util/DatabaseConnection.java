@@ -49,6 +49,11 @@ public final class DatabaseConnection {
         return connection;
     }
 
+    /** Ouvre une connexion independante pour les modules qui gerent leur propre cycle de vie. */
+    public Connection openNewConnection() throws SQLException {
+        return DriverManager.getConnection(url, user, password);
+    }
+
     /** Closes the current database connection, if one is open. */
     public synchronized void close() {
         if (connection != null) {
