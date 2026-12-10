@@ -1,6 +1,9 @@
 package com.chantier.stock.view;
 
 import com.chantier.stock.controller.StockController;
+import com.chantier.stock.service.FiltresStock;
+import com.chantier.stock.service.StatistiquesStock;
+import javafx.scene.chart.*;
 import com.chantier.util.SessionManager;
 import com.chantier.util.UserSession;
 import com.chantier.model.Utilisateur;
@@ -9,6 +12,8 @@ import com.chantier.view.TableContextMenuSupport;
 import com.chantier.view.ToastNotification;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
@@ -21,6 +26,10 @@ public class StockView extends VBox {
     private final TableView<Materiau> tableau=new TableView<>();
     private final javafx.collections.ObservableList<Materiau> materiaux=FXCollections.observableArrayList();
     private final TextField recherche=new TextField();
+    private final ComboBox<String> filtreUnite=new ComboBox<>();
+    private final ComboBox<String> filtreEtat=new ComboBox<>();
+    private final FilteredList<Materiau> visibles=new FilteredList<>(materiaux);
+    private final Label nbResultats=new Label("0 résultat");
     private final ComboBox<Materiau> materiauMouvement=new ComboBox<>();
     private final ComboBox<String> type=new ComboBox<>();
     private final TextField quantite=new TextField("1");
@@ -31,6 +40,10 @@ public class StockView extends VBox {
     private final Label nbMateriaux=new Label("—");
     private final Label nbFaibles=new Label("—");
     private final Label nbDisponibles=new Label("—");
+
+    private final PieChart repartition=new PieChart();
+    private final BarChart<String,Number> valeurs=new BarChart<>(new CategoryAxis(),new NumberAxis());
+    private final Label valeurTotale=new Label("0 DH");
 
     public StockView() {
         getStyleClass().addAll("stock-page","dashboard-page");
@@ -69,8 +82,28 @@ public class StockView extends VBox {
         tableau.setPrefHeight(440);
         recherche.setPromptText("Rechercher un matériau…");
         Ui.input(recherche);
-        TableContextMenuSupport.installSearch(tableau, recherche, materiaux,
-            m -> m.nom()+" "+m.unite()+" "+m.quantiteStock()+" "+m.seuilMinimum());
+        SortedList<Materiau> tries=new SortedList<>(visibles);
+        tries.comparatorProperty().bind(tableau.comparatorProperty());
+        tableau.setItems(tries);
+        filtreEtat.getItems().addAll("Tous les stocks", "Stock faible", "Stock normal");
+        filtreEtat.setValue("Tous les stocks");
+        filtreUnite.setValue("Toutes les unités");
+        filtreEtat.setPromptText("État du stock");
+        filtreUnite.setPromptText("Unité");
+        Ui.input(filtreEtat); Ui.input(filtreUnite);
+        filtreEtat.setPrefWidth(175); filtreUnite.setPrefWidth(175);
+        recherche.textProperty().addListener((obs,ancienne,valeur)->appliquerFiltres());
+        filtreEtat.valueProperty().addListener((obs,ancienne,valeur)->appliquerFiltres());
+        filtreUnite.valueProperty().addListener((obs,ancienne,valeur)->appliquerFiltres());
+        Button reinitialiser=new Button("Effacer les filtres");
+        Ui.button(reinitialiser,"btn-secondary");
+        reinitialiser.setOnAction(e->{
+            recherche.clear(); filtreEtat.setValue("Tous les stocks");
+            filtreUnite.setValue("Toutes les unités");
+            appliquerFiltres();
+        });
+        FlowPane filtres=new FlowPane(8,8,filtreUnite,filtreEtat,reinitialiser,nbResultats);
+        filtres.setAlignment(Pos.CENTER_LEFT);
         tableau.getSelectionModel().selectedItemProperty().addListener((obs,old,now)->{
             if(now!=null) {materiauMouvement.setValue(now);chargerHistorique(now.id());}
         });
@@ -108,9 +141,9 @@ public class StockView extends VBox {
         modifier.setOnAction(e->{var m=tableau.getSelectionModel().getSelectedItem();
             if(m!=null) formulaireMateriau(m);else Ui.info("Choisissez un matériau.");});
         supprimer.setOnAction(e->supprimerMateriau()); actualiser.setOnAction(e->charger());
-        HBox actions=new HBox(8,ajouter,modifier,supprimer,actualiser);
+        FlowPane actions=new FlowPane(8,8,ajouter,modifier,supprimer,actualiser,ExportRapport.bouton(tableau,"stock"));
         actions.getStyleClass().add("stock-actions");
-        VBox liste=new VBox(12, titreSection("Liste des matériaux"),recherche,tableau,actions);
+        VBox liste=new VBox(12, titreSection("Liste des matériaux"),recherche,filtres,tableau,actions);
         liste.getStyleClass().add("panel");
         liste.setMinWidth(560); VBox.setVgrow(tableau,Priority.ALWAYS);
         HBox.setHgrow(liste,Priority.ALWAYS);
@@ -145,7 +178,7 @@ public class StockView extends VBox {
         details.setPrefWidth(330);details.setMinWidth(260);
         HBox contenu=new HBox(16,liste,details);
         contenu.setAlignment(Pos.TOP_LEFT);
-        getChildren().addAll(titres,indicateurs,contenu);
+        getChildren().addAll(titres,indicateurs,contenu, panneauStatistiques());
         charger();
     }
 
@@ -169,12 +202,57 @@ public class StockView extends VBox {
         try {
             List<Materiau> data=controller.lister();
             materiaux.setAll(data);
+            String uniteSelectionnee=filtreUnite.getValue();
+            List<String> unites=new java.util.ArrayList<>();
+            unites.add("Toutes les unités");
+            unites.addAll(data.stream().map(Materiau::unite).distinct().sorted().toList());
+            filtreUnite.setItems(FXCollections.observableArrayList(unites));
+            filtreUnite.setValue(unites.contains(uniteSelectionnee)?uniteSelectionnee:"Toutes les unités");
+            appliquerFiltres();
             materiauMouvement.setItems(FXCollections.observableArrayList(data));
             if(!data.isEmpty())materiauMouvement.setValue(data.get(0));
             nbMateriaux.setText(String.valueOf(data.size()));
             nbFaibles.setText(String.valueOf(data.stream().filter(Materiau::sousSeuil).count()));
             nbDisponibles.setText(String.valueOf(data.stream().filter(m->!m.sousSeuil()).count()));
+            actualiserStatistiques(data);
         } catch(Exception e) {Ui.erreur(e);}
+    }
+    private VBox panneauStatistiques() {
+        repartition.setTitle("État du stock");
+        repartition.setAnimated(false);
+        repartition.setPrefHeight(300);
+        valeurs.setTitle("Valeur par matériau (DH)");
+        valeurs.setAnimated(false);
+        valeurs.setLegendVisible(false);
+        valeurs.setPrefHeight(300);
+        valeurs.getXAxis().setLabel("Matériau");
+        valeurs.getYAxis().setLabel("DH");
+        HBox graphiques=new HBox(12,repartition,valeurs);
+        repartition.setMinWidth(0); valeurs.setMinWidth(0);
+        repartition.setMaxWidth(Double.MAX_VALUE); valeurs.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(repartition,Priority.ALWAYS); HBox.setHgrow(valeurs,Priority.ALWAYS);
+        VBox panneau=new VBox(12,titreSection("Statistiques du stock"),
+            Ui.sousTitre("Tous les matériaux, indépendamment des filtres de recherche"),
+            carte("Valeur totale du stock",valeurTotale),graphiques);
+        panneau.getStyleClass().addAll("panel","stock-stats-root");
+        panneau.getStylesheets().add(getClass().getResource("/css/stock-statistiques.css").toExternalForm());
+        return panneau;
+    }
+    private void actualiserStatistiques(List<Materiau> data) {
+        long faibles=StatistiquesStock.nombreFaibles(data);
+        long normaux=data.size()-faibles;
+        repartition.getData().clear();
+        if(normaux>0) repartition.getData().add(new PieChart.Data("Stock normal ("+normaux+")",normaux));
+        if(faibles>0) repartition.getData().add(new PieChart.Data("Stock faible ("+faibles+")",faibles));
+        XYChart.Series<String,Number> serie=new XYChart.Series<>();
+        for(Materiau m:data) serie.getData().add(new XYChart.Data<>(m.nom()+" (#"+m.id()+")",StatistiquesStock.valeur(m)));
+        valeurs.getData().setAll(java.util.List.of(serie));
+        valeurTotale.setText(StatistiquesStock.valeurTotale(data).setScale(2,java.math.RoundingMode.HALF_UP).toPlainString()+" DH");
+    }
+    private void appliquerFiltres() {
+        visibles.setPredicate(FiltresStock.materiaux(recherche.getText(),filtreUnite.getValue(),filtreEtat.getValue()));
+        int n=visibles.size();
+        nbResultats.setText(n+(n==1?" résultat":" résultats"));
     }
     private void formulaireMateriau(Materiau existing) {
         String[] valeurs=Ui.formulaire(existing==null?"Ajouter un matériau":"Modifier le matériau",

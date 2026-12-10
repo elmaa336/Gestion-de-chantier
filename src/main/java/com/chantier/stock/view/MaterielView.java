@@ -7,6 +7,9 @@ import com.chantier.view.TableContextMenuSupport;
 import com.chantier.view.ToastNotification;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
+import com.chantier.stock.service.FiltresStock;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import java.util.List;
@@ -17,6 +20,9 @@ public class MaterielView extends VBox {
     private final TableView<Materiel> tableau=new TableView<>();
     private final javafx.collections.ObservableList<Materiel> materiels=FXCollections.observableArrayList();
     private final TextField recherche=new TextField();
+    private final ComboBox<String> filtreDisponibilite=new ComboBox<>();
+    private final FilteredList<Materiel> visibles=new FilteredList<>(materiels);
+    private final Label resultats=new Label("0 résultats");
     private final Label total=new Label("—");
     private final Label disponible=new Label("—");
     private final Label affecte=new Label("—");
@@ -46,8 +52,16 @@ public class MaterielView extends VBox {
         tableau.getStyleClass().add("data-table");
         tableau.setMinHeight(390);
         recherche.setPromptText("Rechercher un matériel…");Ui.input(recherche);
-        TableContextMenuSupport.installSearch(tableau,recherche,materiels,
-            m->m.nom()+" "+m.reference()+" "+m.etat()+" "+(m.disponible()?"disponible":"indisponible"));
+        SortedList<Materiel> tries=new SortedList<>(visibles);
+        tries.comparatorProperty().bind(tableau.comparatorProperty());
+        tableau.setItems(tries);
+        filtreDisponibilite.getItems().addAll("Tous les matériels","Disponibles","Indisponibles");
+        filtreDisponibilite.setValue("Tous les matériels"); Ui.input(filtreDisponibilite);
+        recherche.textProperty().addListener((o,a,v)->appliquerFiltres());
+        filtreDisponibilite.valueProperty().addListener((o,a,v)->appliquerFiltres());
+        Button reset=new Button("Effacer les filtres"); Ui.button(reset,"btn-secondary");
+        reset.setOnAction(e->{recherche.clear();filtreDisponibilite.setValue("Tous les matériels");});
+        FlowPane filtres=new FlowPane(8,8,filtreDisponibilite,reset,resultats);
         TableContextMenuSupport.install(
             tableau,
             materiel -> Ui.info("Matériel : " + materiel.nom()
@@ -90,12 +104,16 @@ public class MaterielView extends VBox {
             controller.liberer(m.id());charger();Ui.info("Matériel libéré.");
         }catch(Exception ex){Ui.erreur(ex);}}});
         actualiser.setOnAction(e->charger());
-        HBox boutons=new HBox(8,ajouter,modifier,supprimer,attribuer,liberer,actualiser);
+        FlowPane boutons=new FlowPane(8,8,ajouter,modifier,supprimer,attribuer,liberer,actualiser,ExportRapport.bouton(tableau,"materiel"));
         boutons.getStyleClass().add("stock-actions");
-        VBox tableauPanel=new VBox(15,Ui.labelChamp("Inventaire des équipements"),recherche,tableau,boutons);
+        VBox tableauPanel=new VBox(15,Ui.labelChamp("Inventaire des équipements"),recherche,filtres,tableau,boutons);
         tableauPanel.getStyleClass().add("panel");
         getChildren().addAll(titres,indicateurs,tableauPanel);
         charger();
+    }
+    private void appliquerFiltres() {
+        visibles.setPredicate(FiltresStock.materiels(recherche.getText(),filtreDisponibilite.getValue()));
+        resultats.setText(visibles.size()+" résultat(s)");
     }
     private VBox carte(String label,Label valeur) {
         Label l=new Label(label);l.getStyleClass().add("summary-label");
@@ -115,6 +133,7 @@ public class MaterielView extends VBox {
         try {
             List<Materiel> data=controller.lister();
             materiels.setAll(data);
+            appliquerFiltres();
             total.setText(String.valueOf(data.size()));
             disponible.setText(String.valueOf(data.stream().filter(Materiel::disponible).count()));
             affecte.setText(String.valueOf(data.stream().filter(m->!m.disponible()).count()));
