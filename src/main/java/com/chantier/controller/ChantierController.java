@@ -1,11 +1,18 @@
 package com.chantier.controller;
 
 import com.chantier.model.Chantier;
+import com.chantier.model.filtre.CriteresFiltrageChantier;
 import com.chantier.service.ChantierService;
+import com.chantier.service.FiltresMetier;
+import com.chantier.service.PhaseService;
+import com.chantier.service.TacheService;
+import com.chantier.util.BusEvenementsDonnees;
 import com.chantier.util.DatabaseException;
 import com.chantier.util.UserSession;
 import com.chantier.view.TableContextMenuSupport;
 import com.chantier.view.ToastNotification;
+import com.chantier.view.dialogs.DialogueConfirmationSuppression;
+import com.chantier.view.dialogs.DialogueFicheChantier;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
@@ -23,6 +30,8 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.Spinner;
+import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.layout.HBox;
 import javafx.geometry.Pos;
 import javafx.scene.control.TextField;
@@ -38,6 +47,12 @@ public class ChantierController {
     @FXML private Label totalCountLabel;
     @FXML private TextField searchField;
     @FXML private ComboBox<String> etatFilterBox;
+    // Itération 3 (évolution 2) : filtres multicritères additionnels.
+    @FXML private DatePicker dateDebutFiltrePicker;
+    @FXML private DatePicker dateFinFiltrePicker;
+    @FXML private Spinner<Integer> avancementMinSpinner;
+    @FXML private Spinner<Integer> avancementMaxSpinner;
+    @FXML private Label uniteAvancementLabel;
 
     @FXML private TableView<Chantier> chantierTable;
     @FXML private Button phaseTachesButton;
@@ -64,6 +79,8 @@ public class ChantierController {
     @FXML private Label statusLabel;
 
     private final ChantierService chantierService = new ChantierService();
+    private final PhaseService phaseService = new PhaseService();
+    private final TacheService tacheService = new TacheService();
     private final ObservableList<Chantier> chantiers = FXCollections.observableArrayList();
     private FilteredList<Chantier> filteredChantiers;
     private Chantier selectedChantier;
@@ -87,6 +104,24 @@ public class ChantierController {
         boolean admin = UserSession.getInstance().isAdmin();
         deleteButton.setVisible(admin);
         deleteButton.setManaged(admin);
+        // Itération 3 : convertisseur commun aux pickers de filtre.
+        dateDebutFiltrePicker.setConverter(dateConverter);
+        dateFinFiltrePicker.setConverter(dateConverter);
+
+        // Itération 3 : spinners de seuil d'avancement (0 à 100 %, neutre par défaut).
+        avancementMinSpinner.setValueFactory(
+                new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 0, 5));
+        avancementMinSpinner.setEditable(true);
+        avancementMinSpinner.valueProperty().addListener((obs, o, n) -> applyFilter());
+        avancementMaxSpinner.setValueFactory(
+                new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 100, 5));
+        avancementMaxSpinner.setEditable(true);
+        avancementMaxSpinner.valueProperty().addListener((obs, o, n) -> applyFilter());
+        // Unité « % » : définie en code car la syntaxe FXML interprète toute
+        // valeur d'attribut préfixée par % comme une clé de ressource.
+        uniteAvancementLabel.setText("%");
+        dateDebutFiltrePicker.valueProperty().addListener((obs, o, n) -> applyFilter());
+        dateFinFiltrePicker.valueProperty().addListener((obs, o, n) -> applyFilter());
         phaseTachesButton.setOnAction(event -> ouvrirPhasesTaches());
         setupTable();
         refreshChantiers();
@@ -215,7 +250,7 @@ public class ChantierController {
         });
         TableContextMenuSupport.install(
                 chantierTable,
-                this::afficherDetailsChantier,
+                this::afficherFicheChantier,
                 this::populateForm,
                 chantier -> {
                     selectedChantier = chantier;
@@ -226,36 +261,49 @@ public class ChantierController {
         );
     }
 
-    private void afficherDetailsChantier(Chantier chantier) {
-        ToastNotification.show(chantierTable,
-                chantier.getNom() + " · Client : " + valeurOuTiret(chantier.getClient())
-                        + "\nAdresse : " + valeurOuTiret(chantier.getAdresse())
-                        + "\nBudget prévisionnel : "
-                        + (chantier.getBudgetPrevisionnel() == null
-                                ? "—"
-                                : chantier.getBudgetPrevisionnel() + " DH")
-                        + "\nÉtat : " + valeurOuTiret(chantier.getEtat())
-                        + "\nAvancement : " + chantier.getAvancement() + " %");
+    /** Ouvre la fiche détaillée en lecture seule du chantier (action « Consulter la fiche »). */
+    private void afficherFicheChantier(Chantier chantier) {
+        DialogueFicheChantier.afficher(chantier);
     }
 
-    private String valeurOuTiret(String valeur) {
-        return valeur == null || valeur.isBlank() ? "—" : valeur;
-    }
-
+    /**
+     * Recalcule le filtre combiné à partir de tous les contrôles disponibles.
+     * La logique de prédicats est déléguée à {@link FiltresMetier} (testable).
+     */
     private void applyFilter() {
-        String query = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase(Locale.ROOT);
-        String etatFilter = etatFilterBox.getValue();
+        CriteresFiltrageChantier criteres = new CriteresFiltrageChantier(
+                searchField.getText(),
+                etatFilterBox.getValue(),
+                dateDebutFiltrePicker.getValue(),
+                dateFinFiltrePicker.getValue(),
+                avancementMinSpinner.getValue(),
+                avancementMaxSpinner.getValue()
+        );
+        filteredChantiers.setPredicate(FiltresMetier.predicatChantier(criteres));
+        mettreAJourCompteur();
+    }
 
-        filteredChantiers.setPredicate(c -> {
-            boolean matchesEtat = "Tous".equals(etatFilter) || etatFilter == null || etatFilter.equals(c.getEtat());
-            boolean matchesQuery = query.isEmpty()
-                    || (c.getNom() != null && c.getNom().toLowerCase(Locale.ROOT).contains(query))
-                    || (c.getClient() != null && c.getClient().toLowerCase(Locale.ROOT).contains(query))
-                    || (c.getAdresse() != null && c.getAdresse().toLowerCase(Locale.ROOT).contains(query));
-            return matchesEtat && matchesQuery;
-        });
+    /** Remet tous les contrôles de filtre à leur état neutre. */
+    @FXML
+    private void handleResetFiltres() {
+        searchField.clear();
+        etatFilterBox.setValue("Tous");
+        dateDebutFiltrePicker.setValue(null);
+        dateFinFiltrePicker.setValue(null);
+        avancementMinSpinner.getValueFactory().setValue(0);
+        avancementMaxSpinner.getValueFactory().setValue(100);
+    }
 
-        totalCountLabel.setText(filteredChantiers.size() + (filteredChantiers.size() == 1 ? " chantier" : " chantiers"));
+    /** Affiche « X sur Y chantiers » et signale visuellement un filtre actif. */
+    private void mettreAJourCompteur() {
+        int affiches = filteredChantiers.size();
+        int total = chantiers.size();
+        if (affiches == total) {
+            totalCountLabel.setText(affiches + (affiches == 1 ? " chantier" : " chantiers"));
+        } else {
+            totalCountLabel.setText(affiches + " sur " + total
+                    + (total == 1 ? " chantier" : " chantiers"));
+        }
     }
 
     private void refreshChantiers() {
@@ -319,12 +367,15 @@ public class ChantierController {
                 refreshChantiers();
                 handleClearForm();
                 setFeedback("Chantier ajouté avec succès.", true);
+                // Itération 3 : notifie le bus pour le rafraîchissement temps réel du tableau de bord.
+                BusEvenementsDonnees.getInstance().notifier(BusEvenementsDonnees.TypeEvenement.CHANTIER);
             } else {
                 chantier.setIdChantier(selectedChantier.getIdChantier());
                 if (chantierService.modifier(chantier)) {
                     refreshChantiers();
                     handleClearForm();
                     setFeedback("Chantier modifié avec succès.", true);
+                    BusEvenementsDonnees.getInstance().notifier(BusEvenementsDonnees.TypeEvenement.CHANTIER);
                 } else {
                     setFeedback("Aucune modification effectuée.", false);
                 }
@@ -344,23 +395,42 @@ public class ChantierController {
             setFeedback("Sélectionnez un chantier à supprimer.", false);
             return;
         }
+        supprimerChantier(selectedChantier);
+    }
 
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle("Supprimer le chantier");
-        confirm.setHeaderText("Confirmer la suppression");
-        confirm.setContentText("Voulez-vous vraiment supprimer « " + selectedChantier.getNom() + " » ?");
-        TableContextMenuSupport.styleDialog(confirm);
+    /** Supprime le chantier fourni après confirmation structurée (clic droit inclus). */
+    private void supprimerChantier(Chantier cible) {
+        if (cible == null) {
+            setFeedback("Sélectionnez un chantier à supprimer.", false);
+            return;
+        }
 
-        Optional<ButtonType> result = confirm.showAndWait();
-        if (result.isEmpty() || result.get() != ButtonType.OK) {
+        int phases;
+        int taches;
+        try {
+            phases = phaseService.compterParChantier(cible.getIdChantier());
+            taches = tacheService.compterParChantier(cible.getIdChantier());
+        } catch (DatabaseException e) {
+            setFeedback("Impossible de vérifier les éléments liés : " + e.getMessage(), false);
+            return;
+        }
+
+        Optional<ButtonType> result = DialogueConfirmationSuppression
+                .pourSuppressionChantier(cible, phases, taches);
+        if (!DialogueConfirmationSuppression.estConfirmee(result)) {
             return;
         }
 
         try {
-            if (chantierService.supprimer(selectedChantier.getIdChantier())) {
+            if (chantierService.supprimer(cible.getIdChantier())) {
+                if (cible == selectedChantier) {
+                    selectedChantier = null;
+                }
                 refreshChantiers();
                 handleClearForm();
                 setFeedback("Chantier supprimé.", true);
+                // Itération 3 : la suppression en cascade modifie aussi les statistiques.
+                BusEvenementsDonnees.getInstance().notifier(BusEvenementsDonnees.TypeEvenement.CHANTIER);
             } else {
                 setFeedback("Suppression impossible.", false);
             }

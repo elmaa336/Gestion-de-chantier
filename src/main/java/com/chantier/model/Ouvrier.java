@@ -91,4 +91,8 @@ public class Ouvrier {
     public void setActif(boolean actif) {
         this.actif = actif;
     }
+    @Override
+public String toString() {
+    return getNom() + " " + getPrenom();
+}
 }

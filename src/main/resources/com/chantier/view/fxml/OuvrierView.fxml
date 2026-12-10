@@ -11,110 +11,157 @@ styleClass="root">
 
     <top>
         <VBox spacing="6" styleClass="content-area">
-            <Label text="Gestion des ouvriers"
-                   styleClass="page-title"/>
+            <Label text="Gestion des ouvriers" styleClass="page-title"/>
             <Label text="Gestion de la main-d'œuvre et des qualifications"
                    styleClass="page-subtitle"/>
         </VBox>
     </top>
 
     <center>
-        <VBox spacing="20" styleClass="content-area">
+        <ScrollPane fitToWidth="true"
+                    hbarPolicy="NEVER"
+                    vbarPolicy="AS_NEEDED"
+                    pannable="true"
+                    styleClass="content-scroll">
 
-            <VBox spacing="16" styleClass="panel">
-                <Label text="Informations de l'ouvrier"
-                       styleClass="section-title"/>
+            <content>
+                <VBox spacing="20" styleClass="content-area">
 
-                <GridPane hgap="16" vgap="14">
-                    <columnConstraints>
-                        <ColumnConstraints minWidth="120"/>
-                        <ColumnConstraints hgrow="ALWAYS"/>
-                        <ColumnConstraints minWidth="120"/>
-                        <ColumnConstraints hgrow="ALWAYS"/>
-                    </columnConstraints>
+                    <VBox spacing="16" styleClass="panel">
+                        <Label text="Informations de l'ouvrier"
+                               styleClass="section-title"/>
 
-                    <Label text="Nom" styleClass="field-label"
-                           GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-                    <TextField fx:id="nomField" promptText="Nom"
-                               styleClass="form-input"
-                               GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                        <GridPane hgap="16" vgap="14">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="120"/>
+                                <ColumnConstraints hgrow="ALWAYS"/>
+                                <ColumnConstraints minWidth="120"/>
+                                <ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
 
-                    <Label text="Prénom" styleClass="field-label"
-                           GridPane.rowIndex="0" GridPane.columnIndex="2"/>
-                    <TextField fx:id="prenomField" promptText="Prénom"
-                               styleClass="form-input"
-                               GridPane.rowIndex="0" GridPane.columnIndex="3"/>
+                            <Label text="Nom" styleClass="field-label"
+                                   GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <TextField fx:id="nomField" promptText="Nom"
+                                       styleClass="form-input"
+                                       GridPane.rowIndex="0" GridPane.columnIndex="1"/>
 
-                    <Label text="CIN" styleClass="field-label"
-                           GridPane.rowIndex="1" GridPane.columnIndex="0"/>
-                    <TextField fx:id="cinField" promptText="CIN"
-                               styleClass="form-input"
-                               GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                            <Label text="Prénom" styleClass="field-label"
+                                   GridPane.rowIndex="0" GridPane.columnIndex="2"/>
+                            <TextField fx:id="prenomField" promptText="Prénom"
+                                       styleClass="form-input"
+                                       GridPane.rowIndex="0" GridPane.columnIndex="3"/>
 
-                    <Label text="Téléphone" styleClass="field-label"
-                           GridPane.rowIndex="1" GridPane.columnIndex="2"/>
-                    <TextField fx:id="telephoneField" promptText="Téléphone"
-                               styleClass="form-input"
-                               GridPane.rowIndex="1" GridPane.columnIndex="3"/>
+                            <Label text="CIN" styleClass="field-label"
+                                   GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <TextField fx:id="cinField" promptText="CIN"
+                                       styleClass="form-input"
+                                       GridPane.rowIndex="1" GridPane.columnIndex="1"/>
 
-                    <Label text="Salaire / jour" styleClass="field-label"
-                           GridPane.rowIndex="2" GridPane.columnIndex="0"/>
-                    <TextField fx:id="salaireField" promptText="Salaire journalier"
-                               styleClass="form-input"
-                               GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                            <Label text="Téléphone" styleClass="field-label"
+                                   GridPane.rowIndex="1" GridPane.columnIndex="2"/>
+                            <TextField fx:id="telephoneField" promptText="Téléphone"
+                                       styleClass="form-input"
+                                       GridPane.rowIndex="1" GridPane.columnIndex="3"/>
 
-                    <Label text="Qualification" styleClass="field-label"
-                           GridPane.rowIndex="2" GridPane.columnIndex="2"/>
-                    <ComboBox fx:id="qualificationCombo"
-                              promptText="Choisir une qualification"
-                              maxWidth="Infinity"
-                              styleClass="form-input"
-                              GridPane.rowIndex="2" GridPane.columnIndex="3"/>
+                            <Label text="Salaire / jour" styleClass="field-label"
+                                   GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <TextField fx:id="salaireField" promptText="Salaire journalier"
+                                       styleClass="form-input"
+                                       GridPane.rowIndex="2" GridPane.columnIndex="1"/>
 
-                    <Label text="Statut" styleClass="field-label"
-                           GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-                    <CheckBox fx:id="actifCheck" text="Actif" selected="true"
-                              GridPane.rowIndex="3" GridPane.columnIndex="1"/>
-                </GridPane>
+                            <Label text="Qualification" styleClass="field-label"
+                                   GridPane.rowIndex="2" GridPane.columnIndex="2"/>
+                            <ComboBox fx:id="qualificationCombo"
+                                      promptText="Choisir une qualification"
+                                      maxWidth="Infinity"
+                                      styleClass="form-input"
+                                      GridPane.rowIndex="2" GridPane.columnIndex="3"/>
 
-                <HBox spacing="10">
-                    <Button text="Ajouter" onAction="#ajouterOuvrier"
-                            styleClass="btn-primary"/>
-                    <Button text="Modifier" onAction="#modifierOuvrier"
-                            styleClass="btn-secondary"/>
-                    <Button fx:id="deleteButton" text="Supprimer" onAction="#supprimerOuvrier"
-                            styleClass="btn-danger-ghost"/>
-                    <Button text="Vider" onAction="#viderChamps"
-                            styleClass="btn-secondary"/>
-                </HBox>
-            </VBox>
+                            <Label text="Statut" styleClass="field-label"
+                                   GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                            <CheckBox fx:id="actifCheck" text="Actif" selected="true"
+                                      GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                        </GridPane>
 
-            <VBox spacing="12" styleClass="panel" VBox.vgrow="ALWAYS">
-                <HBox alignment="CENTER_LEFT" spacing="10">
-                    <Label text="Liste des ouvriers"
-                           styleClass="section-title"/>
-                    <Region HBox.hgrow="ALWAYS"/>
-                    <TextField fx:id="searchField" promptText="Rechercher un ouvrier…"
-                               styleClass="form-input" prefWidth="240"/>
-                </HBox>
+                        <HBox spacing="10">
+                            <Button text="Ajouter" onAction="#ajouterOuvrier"
+                                    styleClass="btn-primary"/>
+                            <Button text="Modifier" onAction="#modifierOuvrier"
+                                    styleClass="btn-secondary"/>
+                            <Button fx:id="deleteButton" text="Supprimer"
+                                    onAction="#supprimerOuvrier"
+                                    styleClass="btn-danger-ghost"/>
+                            <Button text="Vider" onAction="#viderChamps"
+                                    styleClass="btn-secondary"/>
+                        </HBox>
+                    </VBox>
 
-                <TableView fx:id="ouvrierTable"
-                           VBox.vgrow="ALWAYS"
-                           onMouseClicked="#selectionnerOuvrier"
-                           styleClass="data-table">
-                    <columns>
-                        <TableColumn fx:id="idColumn" text="ID"/>
-                        <TableColumn fx:id="nomColumn" text="Nom"/>
-                        <TableColumn fx:id="prenomColumn" text="Prénom"/>
-                        <TableColumn fx:id="cinColumn" text="CIN"/>
-                        <TableColumn fx:id="telephoneColumn" text="Téléphone"/>
-                        <TableColumn fx:id="salaireColumn" text="Salaire / jour"/>
-                        <TableColumn fx:id="qualificationColumn" text="Qualification"/>
-                        <TableColumn fx:id="actifColumn" text="Actif"/>
-                    </columns>
-                </TableView>
-            </VBox>
+                    <VBox spacing="12" styleClass="panel">
 
-        </VBox>
+                        <HBox alignment="CENTER_LEFT" spacing="10">
+                            <Label text="Liste des ouvriers"
+                                   styleClass="section-title"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <TextField fx:id="searchField"
+                                       promptText="Rechercher un ouvrier…"
+                                       styleClass="form-input"
+                                       prefWidth="240"/>
+                            <Label text="Gestion de la main-d'œuvre"
+                                   styleClass="page-subtitle"/>
+                        </HBox>
+
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <TextField fx:id="rechercheField"
+                                       promptText="Rechercher par nom, prénom ou CIN..."
+                                       HBox.hgrow="ALWAYS"/>
+                            <Button text="Actualiser"
+                                    onAction="#afficherOuvriers"/>
+                        </HBox>
+
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <ComboBox fx:id="filtreQualificationCombo"
+                                      promptText="Toutes les qualifications"
+                                      prefWidth="200"/>
+
+                            <CheckBox fx:id="disponiblesCheck"
+                                      text="Disponibles seulement"/>
+
+                            <TextField fx:id="filterChantierField"
+                                       promptText="ID chantier"
+                                       prefWidth="110"/>
+
+                            <TextField fx:id="filterTauxPresenceField"
+                                       promptText="Présence min. (%)"
+                                       prefWidth="145"/>
+
+                            <Button text="Appliquer"
+                                    onAction="#appliquerFiltres"
+                                    styleClass="btn-primary"/>
+
+                            <Button text="Réinitialiser"
+                                    onAction="#reinitialiserFiltres"
+                                    styleClass="btn-secondary"/>
+                        </HBox>
+
+                        <TableView fx:id="ouvrierTable"
+                                   prefHeight="400"
+                                   onMouseClicked="#selectionnerOuvrier"
+                                   styleClass="data-table">
+                            <columns>
+                                <TableColumn fx:id="idColumn" text="ID"/>
+                                <TableColumn fx:id="nomColumn" text="Nom"/>
+                                <TableColumn fx:id="prenomColumn" text="Prénom"/>
+                                <TableColumn fx:id="cinColumn" text="CIN"/>
+                                <TableColumn fx:id="telephoneColumn" text="Téléphone"/>
+                                <TableColumn fx:id="salaireColumn" text="Salaire / jour"/>
+                                <TableColumn fx:id="qualificationColumn" text="Qualification"/>
+                                <TableColumn fx:id="actifColumn" text="Actif"/>
+                            </columns>
+                        </TableView>
+
+                    </VBox>
+                </VBox>
+            </content>
+        </ScrollPane>
     </center>
 </BorderPane>

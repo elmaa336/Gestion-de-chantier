@@ -377,10 +377,6 @@ public class DepenseController {
         if (!control.getStyleClass().contains("input-invalid")) control.getStyleClass().add("input-invalid");
     }
 
-    private void afficherInfo(String message) {
-        ToastNotification.show(depenseTable, message);
-    }
-
     private void afficherDetailsDepense(Depense depense) {
         ToastNotification.show(depenseTable, depense.getLibelle()
                 + " · Montant : " + depense.getMontant() + " DH"

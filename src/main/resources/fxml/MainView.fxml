@@ -9,27 +9,56 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.shape.SVGPath?>
 
-<BorderPane xmlns="http://javafx.com/javafx/25"
+<BorderPane xmlns="http://javafx.com/javafx/21"
             xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.chantier.controller.MainController"
             stylesheets="@../css/style.css"
             styleClass="app-shell">
+
     <top>
         <HBox styleClass="app-header">
-            <HBox alignment="CENTER_LEFT" spacing="16.0" HBox.hgrow="ALWAYS" styleClass="top-bar">
-                <Label fx:id="pageBreadcrumbLabel" text="Tableau de bord" styleClass="breadcrumb-title"/>
+            <HBox alignment="CENTER_LEFT"
+                  spacing="12.0"
+                  styleClass="sidebar-brand">
+
+                <SVGPath styleClass="sidebar-brand-mark"
+                         content="M 2 20 H 22 M 5 20 V 10 H 12 V 20 M 12 20 V 5 H 19 V 20 M 7 13 H 10 M 15 9 H 17 M 15 13 H 17"/>
+
+                <Label text="GESTION DE CHANTIER"
+                       styleClass="sidebar-brand-title"/>
+            </HBox>
+
+            <HBox alignment="CENTER_LEFT"
+                  spacing="16.0"
+                  HBox.hgrow="ALWAYS"
+                  styleClass="top-bar">
+
+                <Label fx:id="pageBreadcrumbLabel"
+                       text="Tableau de bord"
+                       styleClass="breadcrumb-title"/>
+
                 <Region HBox.hgrow="ALWAYS"/>
-                <Button accessibleText="Notifications" styleClass="notification-button" onAction="#handleNotifications">
+
+                <Button accessibleText="Notifications"
+                        onAction="#handleNotifications"
+                        styleClass="notification-button">
                     <graphic>
                         <SVGPath styleClass="header-icon"
                                  content="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
                     </graphic>
                 </Button>
-                <Label fx:id="userAvatarLabel" text="MO" styleClass="top-avatar"/>
-                <Label fx:id="userInfoLabel" styleClass="user-chip"/>
+
+                <Label fx:id="userAvatarLabel"
+                       text="MO"
+                       styleClass="top-avatar"/>
+
+                <Label fx:id="userInfoLabel"
+                       styleClass="user-chip"/>
+
                 <Button text="+ Nouveau chantier"
                         onAction="#handleNewChantier"
                         styleClass="btn-accent new-project-button"/>
+
                 <Button text="Déconnexion"
                         onAction="#handleLogout"
                         styleClass="btn-secondary logout-button"/>
@@ -38,64 +67,101 @@
     </top>
 
     <left>
-        <VBox fx:id="sidebarNav" styleClass="sidebar">
-            <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="sidebar-brand">
-                <SVGPath styleClass="sidebar-brand-mark"
-                         content="M 2 20 H 22 M 5 20 V 10 H 12 V 20 M 12 20 V 5 H 19 V 20 M 7 13 H 10 M 15 9 H 17 M 15 13 H 17"/>
-                <Label text="GESTION DE CHANTIER" styleClass="sidebar-brand-title"/>
-            </HBox>
-            <Label text="ESPACE DE TRAVAIL" styleClass="sidebar-section-label"/>
+        <VBox fx:id="sidebarNav"
+              styleClass="sidebar">
+
+            <Label text="ESPACE DE TRAVAIL"
+                   styleClass="sidebar-section-label"/>
+
             <Button text="Tableau de bord"
                     onAction="#handleNavigation"
                     maxWidth="Infinity"
                     styleClass="nav-item nav-item-active"
-                userData="dashboard">
-            <graphic>
-                <SVGPath styleClass="nav-icon"
-                         content="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5M9 21v-6h6v6"
-                         scaleX="0.82" scaleY="0.82"/>
-            </graphic>
+                    userData="dashboard">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5M9 21v-6h6v6"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
             </Button>
+
             <Button text="Chantiers"
                     onAction="#handleNavigation"
                     maxWidth="Infinity"
                     styleClass="nav-item"
-                userData="chantiers">
-            <graphic>
-                <SVGPath styleClass="nav-icon"
-                         content="M3 21h18M5 21V8h14v13M9 8V4h6v4M9 13h2M13 13h2M9 17h2M13 17h2"
-                         scaleX="0.82" scaleY="0.82"/>
-            </graphic>
+                    userData="chantiers">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M3 21h18M5 21V8h14v13M9 8V4h6v4M9 13h2M13 13h2M9 17h2M13 17h2"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
             </Button>
+
             <Button text="Personnel &amp; Ouvriers"
                     onAction="#handleNavigation"
+                    maxWidth="Infinity"
                     styleClass="nav-item"
-                userData="ouvriers">
-            <graphic>
-                <SVGPath styleClass="nav-icon"
-                         content="M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
-                         scaleX="0.82" scaleY="0.82"/>
-            </graphic>
+                    userData="ouvriers">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
             </Button>
+
+            <Button text="Pointages"
+                    onAction="#handleNavigation"
+                    maxWidth="Infinity"
+                    styleClass="nav-item"
+                    userData="pointages">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M12 8v4l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
+            </Button>
+
+            <Button text="Statistiques"
+                    onAction="#handleNavigation"
+                    maxWidth="Infinity"
+                    styleClass="nav-item"
+                    userData="statistics">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M4 19V9M10 19V5M16 19v-7M22 19H2"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
+            </Button>
+
             <Button text="Matériel &amp; Stocks"
                     onAction="#handleNavigation"
+                    maxWidth="Infinity"
                     styleClass="nav-item"
-                userData="materiaux">
-            <graphic>
-                <SVGPath styleClass="nav-icon"
-                         content="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"
-                         scaleX="0.82" scaleY="0.82"/>
-            </graphic>
+                    userData="materiaux">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
             </Button>
+
             <Button text="Dépenses"
                     onAction="#handleNavigation"
+                    maxWidth="Infinity"
                     styleClass="nav-item"
-                userData="depenses">
-            <graphic>
-                <SVGPath styleClass="nav-icon"
-                         content="M5 3h14v18l-7-4-7 4zM9 8h6M9 12h6M9 16h3"
-                         scaleX="0.82" scaleY="0.82"/>
-            </graphic>
+                    userData="depenses">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M5 3h14v18l-7-4-7 4zM9 8h6M9 12h6M9 16h3"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
             </Button>
             <Button text="Rapports / Synthèse"
                     onAction="#handleNavigation"
@@ -108,36 +174,56 @@
                          scaleX="0.82" scaleY="0.82"/>
             </graphic>
             </Button>
-            <Label fx:id="administrationSectionLabel" text="ADMINISTRATION" styleClass="sidebar-section-label"/>
-            <Button fx:id="userNavigationButton" text="Utilisateurs"
+            <Label fx:id="administrationSectionLabel"
+                   text="ADMINISTRATION"
+                   styleClass="sidebar-section-label"/>
+
+            <Button fx:id="userNavigationButton"
+                    text="Utilisateurs"
                     onAction="#handleNavigation"
+                    maxWidth="Infinity"
                     styleClass="nav-item"
-                userData="users">
-            <graphic>
-                <SVGPath styleClass="nav-icon"
-                         content="M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
-                         scaleX="0.82" scaleY="0.82"/>
-            </graphic>
+                    userData="users">
+                <graphic>
+                    <SVGPath styleClass="nav-icon"
+                             content="M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
+                             scaleX="0.82"
+                             scaleY="0.82"/>
+                </graphic>
             </Button>
+
             <Region VBox.vgrow="ALWAYS"/>
+
             <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="sidebar-profile">
-                <Label fx:id="sidebarAvatarLabel" text="MO" styleClass="sidebar-avatar"/>
+                <Label fx:id="sidebarAvatarLabel"
+                       text="MO"
+                       styleClass="sidebar-avatar"/>
                 <VBox spacing="3.0" HBox.hgrow="ALWAYS">
-                    <Label fx:id="sidebarProfileName" text="Utilisateur" styleClass="sidebar-profile-name"/>
-                    <Label fx:id="sidebarProfileRole" text="Session" styleClass="sidebar-profile-role"/>
+                    <Label fx:id="sidebarProfileName"
+                           text="Utilisateur"
+                           styleClass="sidebar-profile-name"/>
+                    <Label fx:id="sidebarProfileRole"
+                           text="Session"
+                           styleClass="sidebar-profile-role"/>
                 </VBox>
-                <Button accessibleText="Déconnexion" onAction="#handleLogout" styleClass="sidebar-logout">
+                <Button accessibleText="Déconnexion"
+                        onAction="#handleLogout"
+                        styleClass="sidebar-logout">
                     <graphic>
                         <SVGPath styleClass="sidebar-action-icon"
                                  content="M10 17l5-5-5-5M15 12H3M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"
-                                 scaleX="0.78" scaleY="0.78"/>
+                                 scaleX="0.78"
+                                 scaleY="0.78"/>
                     </graphic>
                 </Button>
             </HBox>
+
         </VBox>
     </left>
 
     <center>
-        <StackPane fx:id="contentArea" styleClass="content-area"/>
+        <StackPane fx:id="contentArea"
+                   styleClass="content-area"/>
     </center>
+
 </BorderPane>

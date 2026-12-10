@@ -10,6 +10,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.shape.SVGPath;
 
 import java.io.IOException;
 
@@ -26,6 +28,12 @@ public class LoginController {
 
     @FXML
     private Button togglePasswordBtn;
+
+    @FXML
+    private HBox passwordInput;
+
+    @FXML
+    private SVGPath passwordEyeSlash;
 
     @FXML
     private Label errorLabel;
@@ -50,6 +58,7 @@ public class LoginController {
         passwordField.setManaged(!passwordVisible);
         visiblePasswordField.setVisible(passwordVisible);
         visiblePasswordField.setManaged(passwordVisible);
+        passwordEyeSlash.setVisible(passwordVisible);
         togglePasswordBtn.setAccessibleText(
                 passwordVisible ? "Masquer le mot de passe" : "Afficher le mot de passe");
 

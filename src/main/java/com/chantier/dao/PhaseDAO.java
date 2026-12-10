@@ -15,7 +15,12 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Accès JDBC aux phases d'un chantier. */
+/**
+ * Accès JDBC aux phases d'un chantier.
+ *
+ * <p>Les requêtes utilisent des paramètres préparés et ferment leurs
+ * ressources avec try-with-resources.</p>
+ */
 public class PhaseDAO {
 
     public List<Phase> listerParChantier(int idChantier) throws DatabaseException {
@@ -100,6 +105,7 @@ public class PhaseDAO {
         }
     }
 
+    /** Lie les paramètres d'insertion d'une phase. */
     private void bind(PreparedStatement statement, Phase phase) throws SQLException {
         statement.setInt(1, phase.getIdChantier());
         statement.setString(2, phase.getNom());

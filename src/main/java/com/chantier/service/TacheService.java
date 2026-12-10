@@ -24,6 +24,11 @@ public class TacheService {
         return tacheDAO.listerParPhase(idPhase);
     }
 
+    public List<Tache> listerParChantier(int idChantier) throws DatabaseException {
+        requirePositive(idChantier, "L'identifiant du chantier doit être positif.");
+        return tacheDAO.listerParChantier(idChantier);
+    }
+
     public int compterParChantier(int idChantier) throws DatabaseException {
         requirePositive(idChantier, "L'identifiant du chantier doit être positif.");
         return tacheDAO.compterParChantier(idChantier);

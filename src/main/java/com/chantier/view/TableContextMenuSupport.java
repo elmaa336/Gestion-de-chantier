@@ -53,12 +53,28 @@ public final class TableContextMenuSupport {
             BooleanSupplier canEdit,
             BooleanSupplier canDelete
     ) {
+        install(table, viewDetails, edit, delete, canEdit, canDelete, null, null);
+    }
+
+    public static <T> void install(
+            TableView<T> table,
+            Consumer<T> viewDetails,
+            Consumer<T> edit,
+            Consumer<T> delete,
+            BooleanSupplier canEdit,
+            BooleanSupplier canDelete,
+            String additionalActionLabel,
+            Consumer<T> additionalAction
+    ) {
         Objects.requireNonNull(table, "table");
         Objects.requireNonNull(viewDetails, "viewDetails");
         Objects.requireNonNull(edit, "edit");
         Objects.requireNonNull(delete, "delete");
         Objects.requireNonNull(canEdit, "canEdit");
         Objects.requireNonNull(canDelete, "canDelete");
+        if ((additionalActionLabel == null) != (additionalAction == null)) {
+            throw new IllegalArgumentException("The additional action label and callback must be provided together.");
+        }
 
         if (table.getPlaceholder() == null) {
             Label empty = new Label("Aucune donnée disponible pour le moment.");
@@ -72,12 +88,21 @@ public final class TableContextMenuSupport {
             MenuItem editItem = new MenuItem("Modifier");
             MenuItem deleteItem = new MenuItem("Supprimer");
             ContextMenu menu = new ContextMenu(detailsItem, editItem, deleteItem);
+            MenuItem additionalItem = null;
+            if (additionalAction != null) {
+                additionalItem = new MenuItem(additionalActionLabel);
+                menu.getItems().add(additionalItem);
+            }
             menu.getStyleClass().add("table-context-menu");
+            MenuItem extraItem = additionalItem;
             Runnable updateMenuState = () -> {
                 boolean available = !row.isEmpty() && row.getItem() != null;
                 detailsItem.setDisable(!available);
                 editItem.setDisable(!available || !canEdit.getAsBoolean());
                 deleteItem.setDisable(!available || !canDelete.getAsBoolean());
+                if (extraItem != null) {
+                    extraItem.setDisable(!available);
+                }
             };
 
             detailsItem.setOnAction(event -> applyToSelection(table, viewDetails));
@@ -91,6 +116,10 @@ public final class TableContextMenuSupport {
                     applyToSelection(table, delete);
                 }
             });
+            if (additionalAction != null) {
+                additionalItem.setOnAction(event ->
+                        applyToSelection(table, additionalAction));
+            }
 
             row.emptyProperty().addListener((observable, wasEmpty, isEmpty) ->
                     row.setContextMenu(isEmpty ? null : menu));

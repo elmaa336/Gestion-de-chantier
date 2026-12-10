@@ -28,6 +28,30 @@ public class OuvrierService {
         return ouvrierDAO.listerQualifications();
     }
 
+    public List<Ouvrier> rechercherAvecFiltres(
+            String recherche,
+            int idQualification,
+            boolean disponiblesSeulement,
+            int idChantier,
+            double tauxPresenceMinimum
+    ) throws DatabaseException {
+        if (idQualification < 0) {
+            throw new IllegalArgumentException("La qualification sélectionnée est invalide.");
+        }
+        if (idChantier < 0) {
+            throw new IllegalArgumentException("L'identifiant du chantier doit être positif.");
+        }
+        if (tauxPresenceMinimum != -1
+                && (!Double.isFinite(tauxPresenceMinimum)
+                || tauxPresenceMinimum < 0
+                || tauxPresenceMinimum > 100)) {
+            throw new IllegalArgumentException("Le taux de présence doit être compris entre 0 et 100.");
+        }
+        return ouvrierDAO.rechercherAvecFiltres(
+                recherche, idQualification, disponiblesSeulement,
+                idChantier, tauxPresenceMinimum);
+    }
+
     public boolean ajouter(Ouvrier ouvrier) throws DatabaseException {
         valider(ouvrier, false);
         return ouvrierDAO.ajouter(ouvrier);

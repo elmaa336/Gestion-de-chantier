@@ -2,6 +2,7 @@ package com.chantier.dao;
 
 import com.chantier.model.Chantier;
 import com.chantier.model.Ouvrier;
+import com.chantier.service.dto.AvancementParChantier;
 import com.chantier.util.DatabaseConnection;
 import com.chantier.util.DatabaseException;
 import com.chantier.util.SqlExceptionHandler;
@@ -13,7 +14,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Read-only dashboard aggregates and attendance actions. */
 public class DashboardDAO {
@@ -38,6 +41,84 @@ public class DashboardDAO {
                 lowStock,
                 chargerDepensesParCategorie()
         );
+        });
+    }
+
+    /**
+     * Avancement à deux niveaux de chaque chantier actif (« En cours »).
+     *
+     * <p>Une seule requête d'agrégation optimisée, sans appels N+1 :
+     * la sous-requête calcule le taux de chaque phase (moyenne de l'avancement
+     * de ses tâches, 0 si aucune tâche), puis la requête externe fait la moyenne
+     * équitable de ces taux par chantier. Les chantiers actifs sans phase
+     * apparaissent avec un taux de 0 %.</p>
+     */
+    public List<AvancementParChantier> listerAvancementParChantierActif() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+        String sql = """
+                SELECT c.id_chantier, c.nom,
+                       COALESCE(ROUND(AVG(ph.avancement_phase)), 0) AS avancement
+                FROM chantier c
+                LEFT JOIN (
+                    SELECT p.id_chantier, p.id_phase,
+                           COALESCE(AVG(t.avancement), 0) AS avancement_phase
+                    FROM phase p
+                    LEFT JOIN tache t ON t.id_phase = p.id_phase
+                    GROUP BY p.id_chantier, p.id_phase
+                ) ph ON ph.id_chantier = c.id_chantier
+                WHERE LOWER(TRIM(c.etat)) = 'en cours'
+                GROUP BY c.id_chantier, c.nom
+                ORDER BY c.nom
+                """;
+
+        List<AvancementParChantier> resultats = new ArrayList<>();
+        try (Connection connection = DatabaseConnection.getInstance().getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet rs = statement.executeQuery()) {
+            while (rs.next()) {
+                resultats.add(new AvancementParChantier(
+                        rs.getInt("id_chantier"),
+                        rs.getString("nom"),
+                        rs.getInt("avancement")));
+            }
+        }
+        return resultats;
+        });
+    }
+
+    /**
+     * Compte les tâches par statut effectif, pour le camembert du tableau de bord.
+     *
+     * <p>Le statut « En retard » n'est pas stocké en base : il est dérivé ici
+     * même (échéance passée et avancement inférieur à 100 %), conformément à
+     * {@code Tache.estEnRetard()}. Un seul appel SQL, sans jointure inutile.</p>
+     *
+     * @return un map « statut brut → nombre de tâches » (la normalisation des
+     *         libellés est déléguée au service de statistiques)
+     */
+    public Map<String, Long> compterTachesParStatut() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+        String sql = """
+                SELECT CASE
+                           WHEN t.avancement >= 100 THEN 'Terminée'
+                           WHEN t.date_fin_prevue IS NOT NULL
+                                AND t.date_fin_prevue < CURRENT_DATE THEN 'En retard'
+                           ELSE COALESCE(NULLIF(TRIM(t.statut), ''), 'A faire')
+                       END AS statut_effectif,
+                       COUNT(*) AS nb_taches
+                FROM tache t
+                GROUP BY statut_effectif
+                """;
+
+        Map<String, Long> comptes = new HashMap<>();
+        try (Connection connection = DatabaseConnection.getInstance().getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet rs = statement.executeQuery()) {
+            while (rs.next()) {
+                comptes.put(rs.getString("statut_effectif"), rs.getLong("nb_taches"));
+            }
+        }
+        return comptes;
         });
     }
 

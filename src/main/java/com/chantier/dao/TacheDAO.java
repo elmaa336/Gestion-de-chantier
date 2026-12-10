@@ -43,6 +43,33 @@ public class TacheDAO {
         });
     }
 
+    /**
+     * Liste les tâches d'un chantier en une seule jointure, sans requête par phase.
+     */
+    public List<Tache> listerParChantier(int idChantier) throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            String sql = """
+                    SELECT t.*, CONCAT_WS(' ', o.prenom, o.nom) AS nom_responsable
+                    FROM tache t
+                    JOIN phase p ON p.id_phase = t.id_phase
+                    LEFT JOIN ouvrier o ON o.id_ouvrier = t.id_ouvrier_responsable
+                    WHERE p.id_chantier = ?
+                    ORDER BY p.ordre, p.id_phase, t.date_fin_prevue, t.id_tache
+                    """;
+            List<Tache> taches = new ArrayList<>();
+            try (Connection connection = DatabaseConnection.getInstance().getConnection();
+                 PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setInt(1, idChantier);
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    while (resultSet.next()) {
+                        taches.add(map(resultSet));
+                    }
+                }
+            }
+            return taches;
+        });
+    }
+
     public int compterParChantier(int idChantier) throws DatabaseException {
         return SqlExceptionHandler.call(() -> {
         String sql = """

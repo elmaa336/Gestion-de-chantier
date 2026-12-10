@@ -1,3 +1,4 @@
+
 package com.chantier;
 
 import javafx.fxml.FXMLLoader;
@@ -10,6 +11,7 @@ import java.io.IOException;
 import java.net.URL;
 
 public class MainApp extends Application {
+
     private static Stage primaryStage;
 
     @Override
@@ -19,7 +21,9 @@ public class MainApp extends Application {
         primaryStage.setMinWidth(1024);
         primaryStage.setMinHeight(680);
         primaryStage.setResizable(true);
+
         showLoginView();
+
         primaryStage.show();
         primaryStage.setFullScreen(false);
     }
@@ -34,14 +38,22 @@ public class MainApp extends Application {
 
     private static void showView(String resource) throws IOException {
         if (primaryStage == null) {
-            throw new IllegalStateException("The application stage has not been initialized.");
+            throw new IllegalStateException(
+                "The application stage has not been initialized."
+            );
         }
-        URL resourceUrl = MainApp.class.getResource(resource);
-        if (resourceUrl == null) {
+
+        URL location = MainApp.class.getResource(resource);
+
+        if (location == null) {
             throw new IOException("FXML resource not found: " + resource);
         }
-        Parent root = FXMLLoader.load(resourceUrl);
+
+        FXMLLoader loader = new FXMLLoader(location);
+        Parent root = loader.load();
+
         Scene scene = primaryStage.getScene();
+
         if (scene == null) {
             primaryStage.setScene(new Scene(root, 1200, 780));
         } else {
