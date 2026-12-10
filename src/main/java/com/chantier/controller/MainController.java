@@ -246,6 +246,7 @@ public class MainController {
             case "statistics" -> showStatistics();
             case "materiaux" -> showStockEtMateriel();
             case "depenses" -> showDepenses();
+            case "budget" -> showBudget();
             case "rapports" -> showRapports();
             default -> showPlaceholder(route);
         }
@@ -329,6 +330,26 @@ public class MainController {
             alert.showAndWait();
         }
     }
+    private void showBudget() {
+    try {
+        FXMLLoader loader = new FXMLLoader(
+                getClass().getResource(
+                        "/com/chantier/view/fxml/BudgetView.fxml"
+                )
+        );
+
+        Parent view = loader.load();
+        contentArea.getChildren().setAll(view);
+
+    } catch (IOException | RuntimeException e) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        applyWorkspaceDialogTheme(alert);
+        alert.setTitle("Erreur");
+        alert.setHeaderText("Impossible d'ouvrir le suivi budgétaire");
+        alert.setContentText(e.getMessage());
+        alert.showAndWait();
+    }
+}
     private void showChantiers() {
 
         try {
