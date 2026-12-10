@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.chart.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<ScrollPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.chantier.controller.BudgetController"
+            fitToWidth="true" styleClass="app-shell" stylesheets="@/css/style.css">
+    <content>
+        <VBox spacing="14" style="-fx-padding: 22;">
+            <HBox alignment="CENTER_LEFT" spacing="12">
+                <VBox spacing="3" HBox.hgrow="ALWAYS">
+                    <Label text="Suivi budgétaire &amp; Analyse financière" styleClass="page-title"/>
+                    <Label text="Statistiques, recherche multicritères et rapports par chantier" styleClass="page-subtitle"/>
+                </VBox>
+                <Button text="Actualiser" onAction="#actualiser" styleClass="btn-primary"/>
+                <Button text="Exporter rapport CSV" onAction="#exporterRapport" styleClass="btn-secondary"/>
+            </HBox>
+            <GridPane hgap="10" vgap="10">
+                <columnConstraints>
+                    <ColumnConstraints percentWidth="25"/><ColumnConstraints percentWidth="25"/>
+                    <ColumnConstraints percentWidth="25"/><ColumnConstraints percentWidth="25"/>
+                </columnConstraints>
+                <VBox styleClass="panel" spacing="5" GridPane.columnIndex="0"><Label text="Budget prévisionnel total"/><Label fx:id="budgetTotalLabel" text="0.00 DH" styleClass="page-title"/></VBox>
+                <VBox styleClass="panel" spacing="5" GridPane.columnIndex="1"><Label text="Dépenses réelles"/><Label fx:id="depensesTotalLabel" text="0.00 DH" styleClass="page-title"/></VBox>
+                <VBox styleClass="panel" spacing="5" GridPane.columnIndex="2"><Label text="Solde budgétaire"/><Label fx:id="resteLabel" text="0.00 DH" styleClass="page-title"/></VBox>
+                <VBox styleClass="panel" spacing="5" GridPane.columnIndex="3"><Label text="Nombre de dépenses"/><Label fx:id="countLabel" text="0" styleClass="page-title"/></VBox>
+            </GridPane>
+            <TitledPane text="Recherche avancée" expanded="true" collapsible="true">
+                <content>
+                    <VBox spacing="9" styleClass="panel">
+                        <GridPane hgap="8" vgap="8">
+                            <columnConstraints><ColumnConstraints percentWidth="33.3"/><ColumnConstraints percentWidth="33.3"/><ColumnConstraints percentWidth="33.4"/></columnConstraints>
+                            <ComboBox fx:id="chantierFilter" promptText="Tous les chantiers" maxWidth="Infinity" GridPane.columnIndex="0"/>
+                            <ComboBox fx:id="categorieFilter" promptText="Toutes les catégories" maxWidth="Infinity" GridPane.columnIndex="1"/>
+                            <ComboBox fx:id="fournisseurFilter" promptText="Tous les fournisseurs" maxWidth="Infinity" GridPane.columnIndex="2"/>
+                            <DatePicker fx:id="dateFrom" promptText="Date début" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <DatePicker fx:id="dateTo" promptText="Date fin" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                            <TextField fx:id="keywordField" promptText="Libellé, facture ou chantier" GridPane.rowIndex="1" GridPane.columnIndex="2"/>
+                            <TextField fx:id="amountFrom" promptText="Montant minimum" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <TextField fx:id="amountTo" promptText="Montant maximum" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                            <HBox spacing="8" GridPane.rowIndex="2" GridPane.columnIndex="2">
+                                <Button text="Rechercher" onAction="#rechercher" styleClass="btn-primary"/>
+                                <Button text="Réinitialiser" onAction="#reinitialiser" styleClass="btn-secondary"/>
+                            </HBox>
+                        </GridPane>
+                        <Label fx:id="statusLabel" text="Prêt." styleClass="page-subtitle"/>
+                    </VBox>
+                </content>
+            </TitledPane>
+            <Label text="Analyse graphique" styleClass="section-title"/>
+            <GridPane hgap="12" vgap="12">
+                <columnConstraints><ColumnConstraints percentWidth="50"/><ColumnConstraints percentWidth="50"/></columnConstraints>
+                <VBox styleClass="panel" spacing="6" GridPane.columnIndex="0">
+                    <Label text="Dépenses réelles par catégorie" styleClass="card-title"/>
+                    <BarChart fx:id="categoryChart" animated="false" prefHeight="260" VBox.vgrow="ALWAYS">
+                        <xAxis><CategoryAxis label="Catégorie"/></xAxis><yAxis><NumberAxis label="Montant (DH)" forceZeroInRange="true"/></yAxis>
+                    </BarChart>
+                </VBox>
+                <VBox styleClass="panel" spacing="6" GridPane.columnIndex="1">
+                    <Label text="Évolution mensuelle des dépenses" styleClass="card-title"/>
+                    <LineChart fx:id="monthlyChart" animated="false" prefHeight="260" VBox.vgrow="ALWAYS">
+                        <xAxis><CategoryAxis label="Mois"/></xAxis><yAxis><NumberAxis label="Montant (DH)" forceZeroInRange="true"/></yAxis>
+                    </LineChart>
+                </VBox>
+                <VBox styleClass="panel" spacing="6" GridPane.rowIndex="1" GridPane.columnSpan="2">
+                    <Label text="Budget prévisionnel vs dépenses réelles par chantier" styleClass="card-title"/>
+                    <BarChart fx:id="projectChart" animated="false" prefHeight="280">
+                        <xAxis><CategoryAxis label="Chantier"/></xAxis><yAxis><NumberAxis label="Montant (DH)" forceZeroInRange="true"/></yAxis>
+                    </BarChart>
+                </VBox>
+            </GridPane>
+            <Label text="Rapport financier par chantier" styleClass="section-title"/>
+            <TableView fx:id="reportTable" prefHeight="190">
+                <columns>
+                    <TableColumn fx:id="reportProjectCol" text="Chantier" prefWidth="250"/>
+                    <TableColumn fx:id="reportBudgetCol" text="Budget prévisionnel (DH)" prefWidth="190"/>
+                    <TableColumn fx:id="reportSpentCol" text="Dépenses réelles (DH)" prefWidth="190"/>
+                    <TableColumn fx:id="reportRemainingCol" text="Solde (DH)" prefWidth="160"/>
+                </columns>
+            </TableView>
+            <Label text="Détail des dépenses filtrées" styleClass="section-title"/>
+            <TableView fx:id="expenseTable" prefHeight="280">
+                <columns>
+                    <TableColumn fx:id="expenseIdCol" text="ID" prefWidth="55"/>
+                    <TableColumn fx:id="expenseProjectCol" text="Chantier" prefWidth="135"/>
+                    <TableColumn fx:id="expenseCategoryCol" text="Catégorie" prefWidth="110"/>
+                    <TableColumn fx:id="expenseSupplierCol" text="Fournisseur" prefWidth="115"/>
+                    <TableColumn fx:id="expenseLabelCol" text="Libellé" prefWidth="160"/>
+                    <TableColumn fx:id="expenseAmountCol" text="Montant" prefWidth="100"/>
+                    <TableColumn fx:id="expenseDateCol" text="Date" prefWidth="95"/>
+                    <TableColumn fx:id="invoiceCol" text="Facture" prefWidth="110"/>
+                </columns>
+            </TableView>
+        </VBox>
+    </content>
+</ScrollPane>
