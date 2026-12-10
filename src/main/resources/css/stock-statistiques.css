@@ -1,0 +1,29 @@
+/* Styles isolés aux graphiques du module Stock et Budget : ne modifient pas le CSS commun. */
+.stock-stats-root .stock-graph-card {
+    -fx-background-color: #252529;
+    -fx-border-color: #3F3F46;
+    -fx-border-radius: 10px;
+    -fx-background-radius: 10px;
+    -fx-padding: 14px;
+}
+.stock-stats-root .chart,
+.stock-stats-root .chart-content,
+.stock-stats-root .chart-plot-background,
+.stock-stats-root .chart-legend {
+    -fx-background-color: transparent;
+}
+.stock-stats-root .chart-legend-item,
+.stock-stats-root .chart-legend-item .label,
+.stock-stats-root .chart-title,
+.stock-stats-root .axis-label {
+    -fx-text-fill: #E4E4E7;
+}
+.stock-stats-root .axis { -fx-tick-label-fill: #D4D4D8; }
+.stock-stats-root .chart-horizontal-grid-lines,
+.stock-stats-root .chart-vertical-grid-lines { -fx-stroke: #44444A; }
+.stock-stats-root .chart-pie-label { -fx-fill: #D4D4D8; }
+.stock-stats-root .chart-pie-label-line { -fx-stroke: #A1A1AA; }
+.stock-stats-root .stock-slice-normal { -fx-pie-color: #8ABFA7; }
+.stock-stats-root .stock-slice-faible { -fx-pie-color: #FBBF24; }
+.stock-stats-root .default-color0.chart-bar { -fx-bar-fill: #8ABFA7; }
+.stock-stats-root .stock-budget-progress { -fx-accent: #8ABFA7; }
