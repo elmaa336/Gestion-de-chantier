@@ -5,6 +5,7 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
@@ -13,48 +14,48 @@
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.chantier.controller.RapportController" styleClass="report-page">
     <top>
-        <VBox spacing="18" styleClass="report-header">
-            <VBox spacing="5">
-                <Label text="Rapports &amp; synthèse" styleClass="page-title" />
-                <Label text="Indicateurs globaux et suivi financier de vos chantiers" styleClass="page-subtitle" />
+        <VBox spacing="16" styleClass="report-header">
+            <VBox spacing="4">
+                <Label text="%rapports.title" styleClass="page-title" />
+                <Label text="%rapports.subtitle" styleClass="page-subtitle" />
             </VBox>
             <FlowPane hgap="12" vgap="12" styleClass="report-kpis">
-                <VBox styleClass="report-kpi"><Label text="Total chantiers" styleClass="report-kpi-label"/><Label fx:id="totalSitesValue" text="—" styleClass="report-kpi-value"/></VBox>
-                <VBox styleClass="report-kpi"><Label text="En cours" styleClass="report-kpi-label"/><Label fx:id="activeSitesValue" text="—" styleClass="report-kpi-value"/></VBox>
-                <VBox styleClass="report-kpi"><Label text="Terminés" styleClass="report-kpi-label"/><Label fx:id="completedSitesValue" text="—" styleClass="report-kpi-value"/></VBox>
-                <VBox styleClass="report-kpi"><Label text="Ouvriers" styleClass="report-kpi-label"/><Label fx:id="workersValue" text="—" styleClass="report-kpi-value"/></VBox>
-                <VBox styleClass="report-kpi"><Label text="Articles matériaux" styleClass="report-kpi-label"/><Label fx:id="materialsValue" text="—" styleClass="report-kpi-value"/></VBox>
-                <VBox styleClass="report-kpi"><Label text="Stocks bas" styleClass="report-kpi-label"/><Label fx:id="lowStockValue" text="—" styleClass="report-kpi-value"/></VBox>
-                <VBox styleClass="report-kpi"><Label text="Dépenses période" styleClass="report-kpi-label"/><Label fx:id="expensesValue" text="—" styleClass="report-kpi-value"/></VBox>
-                <VBox styleClass="report-kpi"><Label text="Budget total" styleClass="report-kpi-label"/><Label fx:id="budgetValue" text="—" styleClass="report-kpi-value"/></VBox>
+                <VBox styleClass="report-kpi"><Label text="%rapports.kpi.total_sites" styleClass="report-kpi-label"/><Label fx:id="totalSitesValue" text="—" styleClass="report-kpi-value"/></VBox>
+                <VBox styleClass="report-kpi"><Label text="%rapports.kpi.active_sites" styleClass="report-kpi-label"/><Label fx:id="activeSitesValue" text="—" styleClass="report-kpi-value"/></VBox>
+                <VBox styleClass="report-kpi"><Label text="%rapports.kpi.completed_sites" styleClass="report-kpi-label"/><Label fx:id="completedSitesValue" text="—" styleClass="report-kpi-value"/></VBox>
+                <VBox styleClass="report-kpi"><Label text="%rapports.kpi.workers" styleClass="report-kpi-label"/><Label fx:id="workersValue" text="—" styleClass="report-kpi-value"/></VBox>
+                <VBox styleClass="report-kpi"><Label text="%rapports.kpi.materials" styleClass="report-kpi-label"/><Label fx:id="materialsValue" text="—" styleClass="report-kpi-value"/></VBox>
+                <VBox styleClass="report-kpi"><Label text="%rapports.kpi.low_stock" styleClass="report-kpi-label"/><Label fx:id="lowStockValue" text="—" styleClass="report-kpi-value"/></VBox>
+                <VBox styleClass="report-kpi"><Label text="%rapports.kpi.expenses" styleClass="report-kpi-label"/><Label fx:id="expensesValue" text="—" styleClass="report-kpi-value"/></VBox>
+                <VBox styleClass="report-kpi"><Label text="%rapports.kpi.budget" styleClass="report-kpi-label"/><Label fx:id="budgetValue" text="—" styleClass="report-kpi-value"/></VBox>
             </FlowPane>
             <HBox alignment="CENTER_LEFT" spacing="10" styleClass="report-filters">
-                <Label text="État" styleClass="field-label"/><ComboBox fx:id="statusFilter" prefWidth="150" styleClass="dashboard-filter" />
-                <Label text="Du" styleClass="field-label"/><DatePicker fx:id="startDateFilter" promptText="Date début" styleClass="date-picker" />
-                <Label text="Au" styleClass="field-label"/><DatePicker fx:id="endDateFilter" promptText="Date fin" styleClass="date-picker" />
-                <TextField fx:id="searchField" promptText="Rechercher un chantier…" prefWidth="190" styleClass="form-input" />
-                <Button text="Actualiser" onAction="#refreshNow" styleClass="btn-accent" />
-                <Button text="Réinitialiser" onAction="#resetFilters" styleClass="btn-secondary" />
-                <Button text="Exporter CSV" onAction="#exportCsv" styleClass="btn-accent" />
+                <Label text="%rapports.filter.status" styleClass="field-label"/><ComboBox fx:id="statusFilter" prefWidth="145" styleClass="dashboard-filter" />
+                <Label text="%common.from" styleClass="field-label"/><DatePicker fx:id="startDateFilter" promptText="%rapports.filter.start_prompt" styleClass="date-picker" />
+                <Label text="%common.to" styleClass="field-label"/><DatePicker fx:id="endDateFilter" promptText="%rapports.filter.end_prompt" styleClass="date-picker" />
+                <TextField fx:id="searchField" promptText="%rapports.filter.search" prefWidth="190" styleClass="form-input" />
+                <Button text="%common.refresh" onAction="#refreshNow" styleClass="btn-secondary" />
+                <Button text="%common.reset" onAction="#resetFilters" styleClass="btn-secondary" />
+                <Button text="%rapports.btn.export" onAction="#exportCsv" styleClass="btn-accent" />
             </HBox>
         </VBox>
     </top>
     <center>
         <VBox spacing="12" styleClass="report-table-container">
-            <Label text="Synthèse par chantier" styleClass="section-title" />
-            <TableView fx:id="synthesisTable" VBox.vgrow="ALWAYS" styleClass="report-table">
+            <Label text="%rapports.section.table" styleClass="section-title" />
+            <TableView fx:id="synthesisTable" VBox.vgrow="ALWAYS" styleClass="report-table, data-table">
                 <columns>
-                    <TableColumn fx:id="siteColumn" text="Chantier" prefWidth="190" />
-                    <TableColumn fx:id="statusColumn" text="État" prefWidth="110" />
-                    <TableColumn fx:id="workersColumn" text="Ouvriers" prefWidth="85" />
-                    <TableColumn fx:id="expensesColumn" text="Dépenses" prefWidth="130" />
-                    <TableColumn fx:id="budgetColumn" text="Budget" prefWidth="130" />
-                    <TableColumn fx:id="remainingColumn" text="Budget restant" prefWidth="145" />
-                    <TableColumn fx:id="budgetUsageColumn" text="Budget consommé" prefWidth="135" />
-                    <TableColumn fx:id="progressColumn" text="Avancement" prefWidth="110" />
+                    <TableColumn fx:id="siteColumn" text="%rapports.col.site" prefWidth="190" />
+                    <TableColumn fx:id="statusColumn" text="%rapports.col.status" prefWidth="110" />
+                    <TableColumn fx:id="workersColumn" text="%rapports.col.workers" prefWidth="85" />
+                    <TableColumn fx:id="expensesColumn" text="%rapports.col.expenses" prefWidth="130" />
+                    <TableColumn fx:id="budgetColumn" text="%rapports.col.budget" prefWidth="130" />
+                    <TableColumn fx:id="remainingColumn" text="%rapports.col.remaining" prefWidth="145" />
+                    <TableColumn fx:id="budgetUsageColumn" text="%rapports.col.consumed" prefWidth="135" />
+                    <TableColumn fx:id="progressColumn" text="%rapports.col.progress" prefWidth="110" />
                 </columns>
             </TableView>
-            <Label fx:id="feedbackLabel" text="Chargement…" styleClass="inline-feedback" />
+            <Label fx:id="feedbackLabel" text="%rapports.loading" styleClass="inline-feedback" />
         </VBox>
     </center>
 </BorderPane>

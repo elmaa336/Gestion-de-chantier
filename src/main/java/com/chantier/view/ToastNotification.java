@@ -1,5 +1,6 @@
 package com.chantier.view;
 
+import com.chantier.util.AppPreferences;
 import javafx.animation.FadeTransition;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Bounds;
@@ -14,7 +15,6 @@ import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.util.Duration;
 
-import java.net.URL;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -51,11 +51,13 @@ public final class ToastNotification {
         toast.setPadding(new Insets(12, 16, 12, 16));
         toast.setMaxWidth(480);
         toast.getStyleClass().add("toast-notification");
+        AppPreferences.applyThemeClass(toast);
+        toast.setNodeOrientation(AppPreferences.getNodeOrientation());
         HBox.setHgrow(text, Priority.ALWAYS);
         if (actionText != null && action != null) {
             Button button = new Button(actionText);
             button.getStyleClass().add("toast-action");
-            button.setOnAction(event -> { action.run(); });
+            button.setOnAction(event -> action.run());
             toast.getChildren().add(button);
         }
 
@@ -65,9 +67,8 @@ public final class ToastNotification {
         popup.setOnHidden(event -> OPEN.remove(window, popup));
         popup.getContent().add(toast);
         popup.show(window);
-        URL stylesheet = ToastNotification.class.getResource("/css/style.css");
-        if (stylesheet != null && popup.getScene() != null) {
-            popup.getScene().getStylesheets().add(stylesheet.toExternalForm());
+        if (popup.getScene() != null) {
+            AppPreferences.applyTo(popup.getScene());
         }
         toast.applyCss();
         toast.autosize();

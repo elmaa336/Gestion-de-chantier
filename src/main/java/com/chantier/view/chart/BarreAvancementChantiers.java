@@ -1,6 +1,8 @@
 package com.chantier.view.chart;
 
 import com.chantier.service.dto.AvancementParChantier;
+import com.chantier.util.AppPreferences;
+import com.chantier.util.I18n;
 import javafx.scene.chart.BarChart;
 import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.NumberAxis;
@@ -9,29 +11,17 @@ import javafx.scene.control.Tooltip;
 
 import java.util.List;
 
-/**
- * Fabrique du BarChart du tableau de bord (itération 3).
- * Une barre par chantier actif : hauteur = taux d'avancement à deux niveaux
- * (0 à 100 %), couleur et infobulle fonction du seuil d'avancement.
- */
 public final class BarreAvancementChantiers {
 
     private BarreAvancementChantiers() {
-        // Classe utilitaire : non instanciable.
     }
 
-    /**
-     * Construit un BarChart configuré à partir des statistiques fournies.
-     *
-     * @param donnees avancement par chantier actif, possiblement vide
-     * @return un graphique prêt à afficher
-     */
     public static BarChart<String, Number> construire(List<AvancementParChantier> donnees) {
         CategoryAxis axeChantiers = new CategoryAxis();
-        axeChantiers.setLabel("Chantier actif");
+        axeChantiers.setLabel(I18n.get("dashboard.chart.progress.xaxis"));
 
         NumberAxis axeTaux = new NumberAxis();
-        axeTaux.setLabel("Taux d'avancement (%)");
+        axeTaux.setLabel(I18n.get("dashboard.chart.progress.yaxis"));
         axeTaux.setForceZeroInRange(false);
         axeTaux.setAutoRanging(false);
         axeTaux.setLowerBound(0);
@@ -47,7 +37,7 @@ public final class BarreAvancementChantiers {
         graphique.getStyleClass().add("chart-avancement");
 
         XYChart.Series<String, Number> serie = new XYChart.Series<>();
-        serie.setName("Avancement (%)");
+        serie.setName(I18n.get("dashboard.chart.progress.series"));
 
         for (AvancementParChantier donnee : donnees) {
             XYChart.Data<String, Number> barre =
@@ -60,12 +50,6 @@ public final class BarreAvancementChantiers {
         return graphique;
     }
 
-    /**
-     * Attache à une barre son infobulle descriptive et sa couleur selon le seuil
-     * d'avancement. Le nœud graphique n'existe qu'après le rendu du graphique :
-     * d'où l'écouteur sur la propriété « node ». Le marqueur « UserData » évite
-     * toute double installation lors des rafraîchissements successifs.
-     */
     private static void preparerBarre(XYChart.Data<String, Number> barre,
                                       AvancementParChantier donnee) {
         barre.nodeProperty().addListener((observable, ancienNoeud, nouveauNoeud) -> {
@@ -75,25 +59,29 @@ public final class BarreAvancementChantiers {
             nouveauNoeud.setUserData(Boolean.TRUE);
             nouveauNoeud.setStyle("-fx-bar-fill: " + couleurPour(donnee.tauxAvancement()) + ";");
             Tooltip.install(nouveauNoeud, new Tooltip(
-                    donnee.nomChantier()
-                            + "\nAvancement : " + donnee.tauxAvancement() + " %"
-                            + "\n(" + mentionPour(donnee.tauxAvancement()) + ")"));
+                    I18n.format("dashboard.chart.progress.tooltip",
+                            donnee.nomChantier(),
+                            donnee.tauxAvancement(),
+                            mentionPour(donnee.tauxAvancement()))));
         });
     }
 
-    /** Code couleur : ambre sous 30 %, bleu entre 30 et 70 %, vert au-delà. */
     private static String couleurPour(int taux) {
         if (taux < 30) {
-            return "#F59E0B";
+            return AppPreferences.isLightTheme() ? "#94A3B8" : "#3F3F48";
         }
-        return taux <= 70 ? "#3B82F6" : "#10B981";
+        if (taux <= 70) {
+            return AppPreferences.isLightTheme() ? "#DB2777" : "#EC4899";
+        }
+        return AppPreferences.isLightTheme() ? "#059669" : "#34D399";
     }
 
-    /** Mention qualitative affichée dans l'infobulle selon le seuil. */
     private static String mentionPour(int taux) {
         if (taux < 30) {
-            return "Démarrage récent";
+            return I18n.get("dashboard.chart.progress.stage_start");
         }
-        return taux <= 70 ? "En progression" : "Phase finale";
+        return taux <= 70
+                ? I18n.get("dashboard.chart.progress.stage_mid")
+                : I18n.get("dashboard.chart.progress.stage_end");
     }
 }

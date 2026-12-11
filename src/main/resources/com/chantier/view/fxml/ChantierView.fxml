@@ -18,98 +18,96 @@
 
     <VBox spacing="16.0" styleClass="panel, user-list-panel" HBox.hgrow="ALWAYS">
         <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="panel-heading">
-            <Label styleClass="section-title" text="Chantiers" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
-            <Button fx:id="phaseTachesButton" text="Phases et tâches" styleClass="btn-secondary" />
-            <Label fx:id="totalCountLabel" styleClass="quiet-badge" text="0 chantier(s)" />
+            <Label styleClass="section-title" text="%chantiers.title" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+            <Button fx:id="phaseTachesButton" text="%chantiers.phases_btn" styleClass="btn-secondary" />
+            <Label fx:id="totalCountLabel" styleClass="quiet-badge" text="" />
         </HBox>
 
         <HBox spacing="8.0" styleClass="user-filters">
-            <TextField fx:id="searchField" promptText="Rechercher par nom, client ou adresse..."
+            <TextField fx:id="searchField" promptText="%chantiers.search"
                        styleClass="form-input" HBox.hgrow="ALWAYS" />
-            <ComboBox fx:id="etatFilterBox" prefWidth="130.0" styleClass="form-input" />
+            <ComboBox fx:id="etatFilterBox" prefWidth="135.0" styleClass="form-input" />
             <Button fx:id="resetFiltresButton" onAction="#handleResetFiltres"
-                    styleClass="btn-secondary" text="Réinitialiser" />
+                    styleClass="btn-secondary" text="%common.reset" />
         </HBox>
 
-        <!-- Itération 3 : seconde ligne de filtres — plage de dates et seuils d'avancement. -->
-        <HBox spacing="8.0" styleClass="user-filters">
-            <Label styleClass="field-label" text="Du" minWidth="22.0" />
+        <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="user-filters">
+            <Label styleClass="field-label" text="%common.from" minWidth="22.0" />
             <DatePicker fx:id="dateDebutFiltrePicker" prefWidth="120.0" styleClass="form-input" />
-            <Label styleClass="field-label" text="au" minWidth="20.0" />
+            <Label styleClass="field-label" text="%common.to" minWidth="20.0" />
             <DatePicker fx:id="dateFinFiltrePicker" prefWidth="120.0" styleClass="form-input" />
-            <Label styleClass="field-label" text="Avancement" minWidth="76.0" />
+            <Label styleClass="field-label" text="%chantiers.filter.progress" minWidth="76.0" />
             <Spinner fx:id="avancementMinSpinner" prefWidth="72.0" />
-            <Label styleClass="field-label" text="à" minWidth="12.0" />
+            <Label styleClass="field-label" text="%common.to" minWidth="16.0" />
             <Spinner fx:id="avancementMaxSpinner" prefWidth="72.0" />
-            <!-- « % » littéral défini dans le contrôleur : la syntaxe FXML
-                 interprète toute valeur préfixée par % comme une clé de ressource. -->
+            <!-- Literal % set in controller so FXMLLoader does not treat it as a resource key. -->
             <Label fx:id="uniteAvancementLabel" styleClass="field-label" minWidth="14.0" />
         </HBox>
 
         <TableView fx:id="chantierTable" styleClass="data-table" VBox.vgrow="ALWAYS">
             <columns>
-                <TableColumn fx:id="nomCol" prefWidth="150.0" text="NOM" />
-                <TableColumn fx:id="clientCol" prefWidth="130.0" text="CLIENT" />
-                <TableColumn fx:id="adresseCol" prefWidth="140.0" text="ADRESSE" />
-                <TableColumn fx:id="budgetCol" prefWidth="110.0" text="BUDGET (DH)" />
-                <TableColumn fx:id="dateDebutCol" prefWidth="105.0" text="DÉBUT" />
-                <TableColumn fx:id="dateFinCol" prefWidth="105.0" text="FIN PRÉVUE" />
-                <TableColumn fx:id="etatCol" prefWidth="100.0" text="ÉTAT" />
-                <TableColumn fx:id="avancementCol" prefWidth="145.0" text="AVANCEMENT" />
+                <TableColumn fx:id="nomCol" prefWidth="150.0" text="%chantiers.col.name" />
+                <TableColumn fx:id="clientCol" prefWidth="130.0" text="%chantiers.col.client" />
+                <TableColumn fx:id="adresseCol" prefWidth="140.0" text="%chantiers.col.address" />
+                <TableColumn fx:id="budgetCol" prefWidth="110.0" text="%chantiers.col.budget" />
+                <TableColumn fx:id="dateDebutCol" prefWidth="105.0" text="%chantiers.col.start" />
+                <TableColumn fx:id="dateFinCol" prefWidth="105.0" text="%chantiers.col.end" />
+                <TableColumn fx:id="etatCol" prefWidth="100.0" text="%chantiers.col.status" />
+                <TableColumn fx:id="avancementCol" prefWidth="145.0" text="%chantiers.col.progress" />
             </columns>
         </TableView>
     </VBox>
 
     <VBox minWidth="290.0" prefWidth="340.0" spacing="12.0" styleClass="panel, user-editor-panel">
         <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="panel-heading">
-            <Label fx:id="formModeLabel" styleClass="section-title" text="Nouveau chantier"
+            <Label fx:id="formModeLabel" styleClass="section-title" text="%chantiers.form.new"
                    HBox.hgrow="ALWAYS" maxWidth="Infinity" />
-            <Button onAction="#handleClearForm" styleClass="btn-secondary" text="Effacer" />
+            <Button onAction="#handleClearForm" styleClass="btn-secondary" text="%common.clear" />
         </HBox>
 
         <VBox spacing="10.0" styleClass="editor-fields">
             <VBox spacing="4.0" styleClass="field-group">
-                <Label styleClass="field-label" text="Nom du chantier *" />
-                <TextField fx:id="nomField" promptText="Ex : Résidence Al Amal" styleClass="form-input" />
+                <Label styleClass="field-label" text="%chantiers.form.name" />
+                <TextField fx:id="nomField" promptText="%chantiers.form.name_prompt" styleClass="form-input" />
             </VBox>
 
             <VBox spacing="4.0" styleClass="field-group">
-                <Label styleClass="field-label" text="Client" />
-                <TextField fx:id="clientField" promptText="Nom du client ou société" styleClass="form-input" />
+                <Label styleClass="field-label" text="%chantiers.form.client" />
+                <TextField fx:id="clientField" promptText="%chantiers.form.client_prompt" styleClass="form-input" />
             </VBox>
 
             <VBox spacing="4.0" styleClass="field-group">
-                <Label styleClass="field-label" text="Adresse" />
-                <TextField fx:id="adresseField" promptText="Ville / Quartier" styleClass="form-input" />
+                <Label styleClass="field-label" text="%chantiers.form.address" />
+                <TextField fx:id="adresseField" promptText="%chantiers.form.address_prompt" styleClass="form-input" />
             </VBox>
 
             <VBox spacing="4.0" styleClass="field-group">
-                <Label styleClass="field-label" text="Budget prévisionnel (DH)" />
-                <TextField fx:id="budgetField" promptText="Ex : 250000.00" styleClass="form-input" />
+                <Label fx:id="budgetLabel" styleClass="field-label" text="%chantiers.form.budget" />
+                <TextField fx:id="budgetField" promptText="%chantiers.form.budget_prompt" styleClass="form-input" />
             </VBox>
 
             <HBox spacing="8.0">
                 <VBox spacing="4.0" styleClass="field-group" HBox.hgrow="ALWAYS">
-                    <Label styleClass="field-label" text="Date début" />
+                    <Label styleClass="field-label" text="%chantiers.form.start" />
                     <DatePicker fx:id="dateDebutPicker" maxWidth="Infinity" styleClass="form-input" />
                 </VBox>
                 <VBox spacing="4.0" styleClass="field-group" HBox.hgrow="ALWAYS">
-                    <Label styleClass="field-label" text="Date fin prévue" />
+                    <Label styleClass="field-label" text="%chantiers.form.end" />
                     <DatePicker fx:id="dateFinPicker" maxWidth="Infinity" styleClass="form-input" />
                 </VBox>
             </HBox>
 
             <VBox spacing="4.0" styleClass="field-group">
-                <Label styleClass="field-label" text="État" />
+                <Label styleClass="field-label" text="%chantiers.form.status" />
                 <ComboBox fx:id="etatBox" maxWidth="Infinity" styleClass="form-input" />
             </VBox>
         </VBox>
 
         <HBox spacing="8.0">
             <Button fx:id="saveButton" maxWidth="Infinity" onAction="#handleSave"
-                    styleClass="btn-primary" text="Créer" HBox.hgrow="ALWAYS" />
+                    styleClass="btn-primary" text="%common.create" HBox.hgrow="ALWAYS" />
             <Button fx:id="deleteButton" disable="true" maxWidth="Infinity" onAction="#handleDelete"
-                    styleClass="btn-danger-ghost" text="Supprimer" HBox.hgrow="ALWAYS" />
+                    styleClass="btn-danger-ghost" text="%common.delete" HBox.hgrow="ALWAYS" />
         </HBox>
 
         <Label fx:id="statusLabel" styleClass="inline-feedback" wrapText="true" />

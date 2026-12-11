@@ -32,19 +32,34 @@ public class DepenseService {
     public boolean ajouter(Depense depense, int idUser) throws DatabaseException {
         valider(depense);
         requirePositive(idUser, "L'identifiant de l'utilisateur doit être positif.");
-        return depenseDAO.ajouter(depense, idUser);
+        boolean ok = depenseDAO.ajouter(depense, idUser);
+        if (ok) {
+            com.chantier.util.BusEvenementsDonnees.getInstance()
+                    .notifier(com.chantier.util.BusEvenementsDonnees.TypeEvenement.DEPENSE);
+        }
+        return ok;
     }
 
     public boolean modifier(Depense depense) throws DatabaseException {
         valider(depense);
         requirePositive(depense.getIdDepense(), "L'identifiant de la dépense doit être positif.");
-        return depenseDAO.modifier(depense);
+        boolean ok = depenseDAO.modifier(depense);
+        if (ok) {
+            com.chantier.util.BusEvenementsDonnees.getInstance()
+                    .notifier(com.chantier.util.BusEvenementsDonnees.TypeEvenement.DEPENSE);
+        }
+        return ok;
     }
 
     public boolean supprimer(int idDepense) throws DatabaseException {
         UserSession.getInstance().requireAdmin();
         requirePositive(idDepense, "L'identifiant de la dépense doit être positif.");
-        return depenseDAO.supprimer(idDepense);
+        boolean ok = depenseDAO.supprimer(idDepense);
+        if (ok) {
+            com.chantier.util.BusEvenementsDonnees.getInstance()
+                    .notifier(com.chantier.util.BusEvenementsDonnees.TypeEvenement.DEPENSE);
+        }
+        return ok;
     }
 
     private void valider(Depense depense) {

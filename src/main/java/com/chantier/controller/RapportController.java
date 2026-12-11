@@ -3,32 +3,33 @@ package com.chantier.controller;
 import com.chantier.model.ChantierSynthese;
 import com.chantier.service.RapportService;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.I18n;
 import com.chantier.view.TableContextMenuSupport;
 import com.chantier.view.ToastNotification;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
-import javafx.beans.property.ReadOnlyObjectWrapper;
-import javafx.collections.ObservableList;
-import javafx.collections.transformation.FilteredList;
-import javafx.collections.transformation.SortedList;
 import javafx.scene.control.TextField;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 
+import java.awt.Desktop;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.LocalDate;
-import java.text.NumberFormat;
 import java.util.List;
 import java.util.Locale;
-import java.awt.Desktop;
 
 /** Controller for the live global reports screen. */
 public class RapportController {
@@ -61,9 +62,9 @@ public class RapportController {
     private boolean suppressFilters;
 
     private final RapportService rapportService = new RapportService();
-    private final NumberFormat money = NumberFormat.getCurrencyInstance(Locale.FRANCE);
 
     @FXML private void initialize() {
+        I18n.configureStatusCombo(statusFilter);
         statusFilter.setItems(FXCollections.observableArrayList("Tous", "En cours", "Terminé"));
         statusFilter.getSelectionModel().selectFirst();
         filteredRows = new FilteredList<>(rows, item -> true);
@@ -77,6 +78,12 @@ public class RapportController {
         endDateFilter.valueProperty().addListener((obs, oldValue, newValue) -> { if (!suppressFilters) refresh(); });
         siteColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue().nom()));
         statusColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue().etat()));
+        statusColumn.setCellFactory(column -> new TableCell<>() {
+            @Override protected void updateItem(String value, boolean empty) {
+                super.updateItem(value, empty);
+                setText(empty || value == null ? null : I18n.translateStatus(value));
+            }
+        });
         workersColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue().ouvriersAffectes()));
         expensesColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue().depenses()));
         budgetColumn.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue().budget()));
@@ -86,22 +93,26 @@ public class RapportController {
         expensesColumn.setCellFactory(column -> new MoneyCell());
         budgetColumn.setCellFactory(column -> new MoneyCell());
         remainingColumn.setCellFactory(column -> new MoneyCell());
-        progressColumn.setCellFactory(column -> new javafx.scene.control.TableCell<>() {
+        progressColumn.setCellFactory(column -> new TableCell<>() {
             @Override protected void updateItem(Double value, boolean empty) {
                 super.updateItem(value, empty);
-                setText(empty || value == null ? null : String.format(Locale.FRENCH, "%.0f %%", value));
+                setText(empty || value == null ? null : String.format(I18n.locale(), "%.0f %%", value));
             }
         });
-        budgetUsageColumn.setCellFactory(column -> new javafx.scene.control.TableCell<>() {
+        budgetUsageColumn.setCellFactory(column -> new TableCell<>() {
             @Override protected void updateItem(Double value, boolean empty) {
                 super.updateItem(value, empty);
-                setText(empty || value == null ? null : String.format(Locale.FRENCH, "%.1f %%", value));
+                setText(empty || value == null ? null : String.format(I18n.locale(), "%.1f %%", value));
             }
         });
         TableContextMenuSupport.install(synthesisTable,
-                site -> ToastNotification.show(synthesisTable, site.nom() + " · " + site.etat()
-                        + " · " + site.ouvriersAffectes() + " ouvrier(s) · " + money.format(site.depenses())
-                        + " / " + money.format(site.budget()) + " · Avancement " + site.avancement() + " %"),
+                site -> ToastNotification.show(synthesisTable, I18n.format("rapports.details",
+                        site.nom(),
+                        I18n.translateStatus(site.etat()),
+                        site.ouvriersAffectes(),
+                        I18n.formatDecimalMoney(site.depenses()),
+                        I18n.formatDecimalMoney(site.budget()),
+                        String.format(I18n.locale(), "%.0f", site.avancement()))),
                 site -> { }, site -> { }, () -> false, () -> false);
         refresh();
     }
@@ -121,7 +132,7 @@ public class RapportController {
     @FXML private void refreshNow() {
         refresh();
         if (feedbackLabel.getStyleClass().contains("feedback-danger")) return;
-        ToastNotification.show(synthesisTable, "Rapports actualisés.");
+        ToastNotification.show(synthesisTable, I18n.get("rapports.toast.refreshed"));
     }
 
     private void refresh() {
@@ -135,58 +146,66 @@ public class RapportController {
             rows.setAll(report.chantiers());
             applySearch();
             updateVisibleKpis();
-            feedbackLabel.setText(filteredRows.size() + " chantier(s) affiché(s)");
+            feedbackLabel.setText(I18n.format("rapports.count", filteredRows.size()));
             feedbackLabel.getStyleClass().remove("feedback-danger");
         } catch (IllegalArgumentException e) {
             feedbackLabel.setText(e.getMessage());
             feedbackLabel.getStyleClass().add("feedback-danger");
         } catch (DatabaseException | RuntimeException e) {
-            feedbackLabel.setText("Chargement impossible : " + e.getMessage());
+            feedbackLabel.setText(I18n.format("rapports.error.load", e.getMessage()));
             feedbackLabel.getStyleClass().add("feedback-danger");
         }
     }
 
     @FXML private void exportCsv() {
         FileChooser chooser = new FileChooser();
-        chooser.setTitle("Exporter la synthèse CSV");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Fichier CSV", "*.csv"));
-        chooser.setInitialFileName("synthese-chantiers.csv");
+        chooser.setTitle(I18n.get("rapports.csv.title"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(I18n.get("rapports.csv.filter"), "*.csv"));
+        chooser.setInitialFileName(I18n.get("rapports.csv.filename"));
         Window owner = synthesisTable.getScene() == null ? null : synthesisTable.getScene().getWindow();
         var file = chooser.showSaveDialog(owner);
         if (file == null) return;
         try {
             List<String> lines = new java.util.ArrayList<>();
-            lines.add("Indicateur;Valeur");
-            lines.add(csv("Nombre de chantiers") + ";" + totalSitesValue.getText());
-            lines.add(csv("Chantiers actifs") + ";" + activeSitesValue.getText());
-            lines.add(csv("Chantiers terminés") + ";" + completedSitesValue.getText());
-            lines.add(csv("Ouvriers") + ";" + workersValue.getText());
-            lines.add(csv("Articles matériaux") + ";" + materialsValue.getText());
-            lines.add(csv("Stocks bas") + ";" + lowStockValue.getText());
-            lines.add(csv("Dépenses") + ";" + expensesValue.getText());
-            lines.add(csv("Budget total") + ";" + budgetValue.getText());
+            lines.add(I18n.get("rapports.csv.header_ind"));
+            lines.add(csv(I18n.get("rapports.csv.total_sites")) + ";" + totalSitesValue.getText());
+            lines.add(csv(I18n.get("rapports.csv.active_sites")) + ";" + activeSitesValue.getText());
+            lines.add(csv(I18n.get("rapports.csv.completed_sites")) + ";" + completedSitesValue.getText());
+            lines.add(csv(I18n.get("rapports.csv.workers")) + ";" + workersValue.getText());
+            lines.add(csv(I18n.get("rapports.csv.materials")) + ";" + materialsValue.getText());
+            lines.add(csv(I18n.get("rapports.csv.low_stock")) + ";" + lowStockValue.getText());
+            lines.add(csv(I18n.get("rapports.csv.expenses")) + ";" + expensesValue.getText());
+            lines.add(csv(I18n.get("rapports.csv.budget")) + ";" + budgetValue.getText());
             lines.add("");
-            lines.add("Chantier;État;Ouvriers affectés;Dépenses;Budget;Budget restant;Budget consommé (%);Avancement (%)");
+            lines.add(I18n.get("rapports.csv.table_header"));
             for (ChantierSynthese site : synthesisTable.getItems()) {
-                lines.add(String.join(";", csv(site.nom()), csv(site.etat()), Long.toString(site.ouvriersAffectes()),
-                        csv(money.format(site.depenses())), csv(money.format(site.budget())),
-                        csv(money.format(site.budgetRestant())),
+                lines.add(String.join(";",
+                        csv(site.nom()),
+                        csv(I18n.translateStatus(site.etat())),
+                        Long.toString(site.ouvriersAffectes()),
+                        csv(I18n.formatDecimalMoney(site.depenses())),
+                        csv(I18n.formatDecimalMoney(site.budget())),
+                        csv(I18n.formatDecimalMoney(site.budgetRestant())),
                         String.format(Locale.ROOT, "%.1f", site.budgetConsommePourcentage()),
                         String.format(Locale.ROOT, "%.1f", site.avancement())));
             }
             Files.writeString(file.toPath(), "\uFEFF" + String.join("\r\n", lines), StandardCharsets.UTF_8);
-            ToastNotification.show(synthesisTable, "Export CSV terminé · " + file.getAbsolutePath(), "Ouvrir", () -> {
-                try {
-                    if (Desktop.isDesktopSupported()) Desktop.getDesktop().open(file);
-                    else feedbackLabel.setText(file.getAbsolutePath());
-                } catch (IOException | UnsupportedOperationException e) {
-                    feedbackLabel.setText("Fichier enregistré : " + file.getAbsolutePath());
-                }
-            });
-            feedbackLabel.setText("Export CSV enregistré : " + file.getAbsolutePath());
+            ToastNotification.show(
+                    synthesisTable,
+                    I18n.format("rapports.csv.done", file.getAbsolutePath()),
+                    I18n.get("rapports.csv.open"),
+                    () -> {
+                        try {
+                            if (Desktop.isDesktopSupported()) Desktop.getDesktop().open(file);
+                            else feedbackLabel.setText(file.getAbsolutePath());
+                        } catch (IOException | UnsupportedOperationException e) {
+                            feedbackLabel.setText(I18n.format("rapports.csv.saved", file.getAbsolutePath()));
+                        }
+                    });
+            feedbackLabel.setText(I18n.format("rapports.csv.saved", file.getAbsolutePath()));
             feedbackLabel.getStyleClass().remove("feedback-danger");
         } catch (IOException e) {
-            feedbackLabel.setText("Export impossible : " + e.getMessage());
+            feedbackLabel.setText(I18n.format("rapports.csv.error", e.getMessage()));
             feedbackLabel.getStyleClass().add("feedback-danger");
         }
     }
@@ -196,10 +215,11 @@ public class RapportController {
         String query = searchField.getText() == null ? "" : searchField.getText().trim().toLowerCase(Locale.ROOT);
         filteredRows.setPredicate(site -> query.isEmpty()
                 || (site.nom() != null && site.nom().toLowerCase(Locale.ROOT).contains(query))
-                || (site.etat() != null && site.etat().toLowerCase(Locale.ROOT).contains(query)));
+                || (site.etat() != null && (site.etat().toLowerCase(Locale.ROOT).contains(query)
+                        || I18n.translateStatus(site.etat()).toLowerCase(Locale.ROOT).contains(query))));
         updateVisibleKpis();
         if (feedbackLabel != null && !feedbackLabel.getStyleClass().contains("feedback-danger")) {
-            feedbackLabel.setText(filteredRows.size() + " chantier(s) affiché(s)");
+            feedbackLabel.setText(I18n.format("rapports.count", filteredRows.size()));
         }
     }
 
@@ -218,8 +238,8 @@ public class RapportController {
         workersValue.setText(Long.toString(workers));
         materialsValue.setText(Long.toString(totalMaterials));
         lowStockValue.setText(Long.toString(lowStockMaterials));
-        expensesValue.setText(money.format(expenses));
-        budgetValue.setText(money.format(budget));
+        expensesValue.setText(I18n.formatDecimalMoney(expenses));
+        budgetValue.setText(I18n.formatDecimalMoney(budget));
     }
 
     private static String csv(String value) {
@@ -227,10 +247,10 @@ public class RapportController {
         return "\"" + safe.replace("\"", "\"\"") + "\"";
     }
 
-    private final class MoneyCell extends javafx.scene.control.TableCell<ChantierSynthese, BigDecimal> {
+    private static final class MoneyCell extends TableCell<ChantierSynthese, BigDecimal> {
         @Override protected void updateItem(BigDecimal value, boolean empty) {
             super.updateItem(value, empty);
-            setText(empty || value == null ? null : money.format(value));
+            setText(empty || value == null ? null : I18n.formatDecimalMoney(value));
         }
     }
 }

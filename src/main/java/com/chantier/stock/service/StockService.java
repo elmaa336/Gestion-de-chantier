@@ -45,6 +45,8 @@ public class StockService {
                     mouvements.enregistrer(connection,mouvement);
                     materiaux.mettreAJourStock(connection,idMateriau,nouveauStock);
                     connection.commit();
+                    com.chantier.util.BusEvenementsDonnees.getInstance()
+                            .notifier(com.chantier.util.BusEvenementsDonnees.TypeEvenement.STOCK);
                     return new Materiau(precedent.id(),precedent.nom(),precedent.unite(),nouveauStock,
                                         precedent.seuilMinimum(),precedent.prixUnitaire());
                 }catch(SQLException|DatabaseException|RuntimeException exception){

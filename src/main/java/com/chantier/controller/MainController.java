@@ -8,8 +8,11 @@ import com.chantier.service.DashboardService;
 import com.chantier.service.StatistiquesService;
 import com.chantier.service.UtilisateurService;
 import com.chantier.service.dto.TableauBordStatistiques;
+import com.chantier.util.AppExecutors;
+import com.chantier.util.AppPreferences;
 import com.chantier.util.BusEvenementsDonnees;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.I18n;
 import com.chantier.util.UserSession;
 import com.chantier.stock.view.StockView;
 import com.chantier.stock.view.MaterielView;
@@ -22,6 +25,11 @@ import com.chantier.view.chart.PieChartStatutsTaches;
 
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.ParallelTransition;
+import javafx.animation.ScaleTransition;
+import javafx.animation.Timeline;
 import javafx.animation.TranslateTransition;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
@@ -32,6 +40,8 @@ import javafx.concurrent.Task;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Pos;
+import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.chart.BarChart;
@@ -41,39 +51,51 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.chart.AreaChart;
+import javafx.scene.chart.CategoryAxis;
+import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.PieChart;
+import javafx.scene.chart.XYChart;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.shape.Circle;
+import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.SVGPath;
 import javafx.util.Duration;
 import javafx.util.StringConverter;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.text.NumberFormat;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -82,59 +104,63 @@ import java.util.function.Predicate;
 
 public class MainController {
 
-    @FXML
-    private Label userInfoLabel;
+    @FXML private Label userAvatarLabel;
+    @FXML private Label sidebarAvatarLabel;
+    @FXML private StackPane sidebarBrandBadge;
+    @FXML private Label sidebarBrandTitle;
+    @FXML private Button sidebarCollapseButton;
+    @FXML private SVGPath sidebarCollapseIcon;
+    @FXML private HBox workspaceCard;
+    @FXML private Label workspaceAvatarLabel;
+    @FXML private Label workspaceNameLabel;
+    @FXML private Label workspaceRoleLabel;
+    @FXML private VBox workspaceInfo;
+    @FXML private SVGPath workspaceChevron;
+    @FXML private VBox navListBox;
+    @FXML private VBox sidebarProfileInfo;
+    @FXML private HBox headerSearchBox;
+    @FXML private TextField headerSearchField;
+    @FXML private Label workspaceSectionLabel;
+    @FXML private VBox sidebarUpdateCard;
+    @FXML private Label sidebarProfileName;
+    @FXML private Label sidebarProfileRole;
+    @FXML private Label pageBreadcrumbLabel;
+    @FXML private Button headerThemeButton;
+    @FXML private SVGPath headerThemeIcon;
+    @FXML private Button headerLanguageButton;
+    @FXML private Button notificationButton;
+    @FXML private Region notificationBadgeDot;
+    @FXML private Button headerProfileButton;
+    @FXML private VBox sidebarNav;
+    @FXML private Label administrationSectionLabel;
+    @FXML private Button userNavigationButton;
+    @FXML private StackPane contentArea;
 
-    @FXML
-    private Label userAvatarLabel;
-
-    @FXML
-    private Label sidebarAvatarLabel;
-
-    @FXML
-    private Label sidebarProfileName;
-
-    @FXML
-    private Label sidebarProfileRole;
-
-    @FXML
-    private Label pageBreadcrumbLabel;
-
-    @FXML
-    private VBox sidebarNav;
-
-    @FXML
-    private Label administrationSectionLabel;
-
-    @FXML
-    private Button userNavigationButton;
-
-    @FXML
-    private StackPane contentArea;
+    private record NavItemParts(HBox row, Label label, Region spacer, Region activeIndicator) {}
+    private record ChartCard(VBox card, VBox body) {}
 
     private final UtilisateurService utilisateurService = new UtilisateurService();
-
     private final DashboardService dashboardService = new DashboardService();
-
-    // ——— Itération 3 : statistiques et graphiques du tableau de bord ———
-
     private final StatistiquesService statistiquesService = new StatistiquesService();
 
-    /** Conteneurs des deux graphiques, reconstruits à chaque affichage du tableau de bord. */
     private VBox conteneurBarresAvancement;
     private VBox conteneurCamembertStatuts;
 
-    /**
-     * Écouteur du bus d'événements : rafraîchit les graphiques après toute
-     * modification des données. Inerte si le tableau de bord n'est plus affiché
-     * (conteneur détaché de la scène), ce qui neutralise les abonnements des
-     * instances de contrôleurs précédentes.
-     */
+    private Task<DashboardService.DashboardSnapshot> activeDashboardTask;
+    private Task<TableauBordStatistiques> activeChartsTask;
+    private Task<Long> activeNotificationTask;
+    private final List<KeyCombination> registeredAccelerators = new ArrayList<>();
+    private boolean disposed;
+
     private final java.util.function.Consumer<BusEvenementsDonnees.TypeEvenement>
-            abonneGraphiques = typeEvenement -> rafraichirGraphiques();
+            abonneGraphiques = this::onDataEvent;
 
     private final Map<Integer, String> roleNames = new HashMap<>();
     private final Map<Button, TranslateTransition> hoverTransitions = new HashMap<>();
+    private final Map<Button, String> navigationLabels = new LinkedHashMap<>();
+    private final Map<Button, NavItemParts> navItemParts = new LinkedHashMap<>();
+    private ContextMenu headerProfileMenu;
+    private ContextMenu headerSearchMenu;
 
     private final ObservableList<Utilisateur> utilisateurs =
             FXCollections.observableArrayList();
@@ -154,56 +180,552 @@ public class MainController {
     private Button deleteButton;
     private Utilisateur selectedUtilisateur;
     private Utilisateur sessionUtilisateur;
-    private String sessionRole = "Rôle inconnu";
+    private String sessionRole;
+    private boolean sidebarCollapsed;
+    private String currentRoute = "dashboard";
 
     @FXML
     private void initialize() {
-
         UserSession userSession = UserSession.getInstance();
         sessionUtilisateur = userSession.getUtilisateur();
         sessionRole = userSession.getRoleName() == null
-                ? "Rôle inconnu"
+                ? I18n.get("sidebar.role.unknown")
                 : userSession.getRoleName();
 
-        if (sessionUtilisateur == null) {
-            userInfoLabel.setText("Session non authentifiée");
-        } else {
-            userInfoLabel.setText(sessionUtilisateur.getNom() + " · " + sessionRole);
-            sidebarProfileName.setText(sessionUtilisateur.getNom());
-            sidebarProfileRole.setText(sessionRole);
-            userAvatarLabel.setText(initialsFor(sessionUtilisateur.getNom()));
-            sidebarAvatarLabel.setText(initialsFor(sessionUtilisateur.getNom()));
+        String displayName = sessionUtilisateur == null
+                ? I18n.get("sidebar.user.default")
+                : sessionUtilisateur.getNom();
+        String displayRole = sessionUtilisateur == null
+                ? I18n.get("sidebar.role.unauthenticated")
+                : sessionRole;
+        String initials = initialsFor(displayName);
+        sidebarProfileName.setText(displayName);
+        sidebarProfileRole.setText(displayRole);
+        workspaceNameLabel.setText(displayName);
+        workspaceRoleLabel.setText(displayRole);
+        userAvatarLabel.setText(initials.substring(0, 1));
+        sidebarAvatarLabel.setText(initials);
+        workspaceAvatarLabel.setText(initials.substring(0, 1));
+        if (headerProfileButton != null) {
+            headerProfileButton.setTooltip(new Tooltip(displayName + " · " + displayRole));
         }
 
+        refreshPreferenceButtons();
+        indexSidebarNavigation();
+        configureHeaderSearch();
+        configureSidebarShortcuts();
+        applyInitialSidebarState();
         applyRoleBasedNavigation();
-        // Itération 3 : rafraîchissement temps réel des graphiques du tableau de bord.
         BusEvenementsDonnees.getInstance().abonner(abonneGraphiques);
 
         configureNavigationMotion();
         showDashboard();
     }
 
+    /**
+     * Libère les abonnements, tâches asynchrones, animations, menus et raccourcis clavier
+     * avant un rechargement de vue, une déconnexion ou la fermeture de l'application.
+     */
+    public void dispose() {
+        if (disposed) {
+            return;
+        }
+        disposed = true;
+        BusEvenementsDonnees.getInstance().desabonner(abonneGraphiques);
+        cancelTask(activeDashboardTask);
+        cancelTask(activeChartsTask);
+        cancelTask(activeNotificationTask);
+        activeDashboardTask = null;
+        activeChartsTask = null;
+        activeNotificationTask = null;
+
+        if (sidebarTimeline != null) {
+            sidebarTimeline.stop();
+        }
+        for (TranslateTransition transition : hoverTransitions.values()) {
+            transition.stop();
+        }
+        hoverTransitions.clear();
+        if (headerProfileMenu != null && headerProfileMenu.isShowing()) {
+            headerProfileMenu.hide();
+        }
+        if (headerSearchMenu != null && headerSearchMenu.isShowing()) {
+            headerSearchMenu.hide();
+        }
+        if (sidebarNav != null && sidebarNav.getScene() != null) {
+            for (KeyCombination combo : registeredAccelerators) {
+                sidebarNav.getScene().getAccelerators().remove(combo);
+            }
+        }
+        registeredAccelerators.clear();
+    }
+
+    private void cancelTask(Task<?> task) {
+        if (task != null && task.isRunning()) {
+            task.cancel();
+        }
+    }
+
+    private void onDataEvent(BusEvenementsDonnees.TypeEvenement type) {
+        if (disposed) {
+            return;
+        }
+        if (type == BusEvenementsDonnees.TypeEvenement.STOCK) {
+            refreshNotificationBadgeAsync(false);
+        }
+        rafraichirGraphiques();
+    }
+
+    private void applyInitialSidebarState() {
+        if (!AppPreferences.isSidebarCollapsed()) {
+            return;
+        }
+        sidebarCollapsed = true;
+        if (!sidebarNav.getStyleClass().contains("sidebar-collapsed")) {
+            sidebarNav.getStyleClass().add("sidebar-collapsed");
+        }
+        sidebarNav.setPrefWidth(SIDEBAR_COLLAPSED_WIDTH);
+        sidebarNav.setMinWidth(SIDEBAR_COLLAPSED_WIDTH);
+        sidebarNav.setMaxWidth(SIDEBAR_COLLAPSED_WIDTH);
+        applySidebarExpandedVisibility(false);
+        String action = I18n.get("nav.expand");
+        sidebarCollapseButton.setAccessibleText(action);
+        sidebarCollapseButton.setTooltip(new Tooltip(action));
+        sidebarCollapseIcon.setContent(ICON_SIDEBAR_EXPAND);
+    }
+
+    public void openRoute(String route) {
+        if (route == null || route.isBlank() || "dashboard".equals(route)) {
+            navigateTo("dashboard");
+        } else {
+            navigateTo(route);
+        }
+    }
+
+    private static final String ICON_SUN =
+            "M12 3v2M12 19v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M3 12h2M19 12h2"
+                    + "M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z";
+    private static final String ICON_MOON =
+            "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z";
+
+    @FXML
+    private void handleToggleTheme() {
+        AppPreferences.toggleTheme();
+        refreshPreferenceButtons();
+    }
+
+    @FXML
+    private void handleToggleLanguage() {
+        String routeToRestore = currentRoute;
+        AppPreferences.toggleLanguage();
+        try {
+            MainApp.reloadMainView(routeToRestore);
+        } catch (IOException e) {
+            showUserError(I18n.get("common.error"), e.getMessage());
+        }
+    }
+
+    @FXML
+    private void handleProfileMenu() {
+        if (headerProfileButton == null) {
+            return;
+        }
+        if (headerProfileMenu != null && headerProfileMenu.isShowing()) {
+            headerProfileMenu.hide();
+            return;
+        }
+
+        String displayName = sessionUtilisateur == null
+                ? I18n.get("sidebar.user.default")
+                : sessionUtilisateur.getNom();
+        String displayRole = sessionUtilisateur == null
+                ? I18n.get("sidebar.role.unauthenticated")
+                : sessionRole;
+
+        VBox headerBox = new VBox(2);
+        headerBox.getStyleClass().add("profile-menu-header");
+        Label nameLabel = new Label(displayName);
+        nameLabel.getStyleClass().add("profile-menu-name");
+        Label roleLabel = new Label(displayRole);
+        roleLabel.getStyleClass().add("profile-menu-role");
+        headerBox.getChildren().addAll(nameLabel, roleLabel);
+        CustomMenuItem identityItem = new CustomMenuItem(headerBox, false);
+        identityItem.getStyleClass().add("profile-menu-identity");
+
+        MenuItem newSiteItem = new MenuItem(I18n.get("nav.new_project"));
+        newSiteItem.setOnAction(e -> handleNewChantier());
+
+        boolean light = AppPreferences.isLightTheme();
+        MenuItem themeItem = new MenuItem((light ? "☾  " : "☀  ")
+                + I18n.get(light ? "theme.toggle.to_dark" : "theme.toggle.to_light"));
+        themeItem.setOnAction(e -> handleToggleTheme());
+
+        MenuItem langItem = new MenuItem("🌐  " + I18n.get("lang.toggle.label"));
+        langItem.setOnAction(e -> handleToggleLanguage());
+
+        MenuItem logoutItem = new MenuItem(I18n.get("nav.logout"));
+        logoutItem.getStyleClass().add("profile-menu-logout");
+        logoutItem.setOnAction(e -> handleLogout());
+
+        headerProfileMenu = new ContextMenu(
+                identityItem,
+                new SeparatorMenuItem(),
+                newSiteItem,
+                themeItem,
+                langItem,
+                new SeparatorMenuItem(),
+                logoutItem
+        );
+        headerProfileMenu.getStyleClass().add("header-profile-menu");
+        AppPreferences.applyTo(headerProfileMenu);
+        headerProfileMenu.show(headerProfileButton, Side.BOTTOM, -132, 8);
+        AppPreferences.applyTo(headerProfileMenu);
+    }
+
+    private void refreshPreferenceButtons() {
+        boolean light = AppPreferences.isLightTheme();
+        if (headerThemeIcon != null) {
+            headerThemeIcon.setContent(light ? ICON_MOON : ICON_SUN);
+        }
+        if (headerThemeButton != null) {
+            String tooltipText = I18n.get(light ? "theme.tooltip.to_dark" : "theme.tooltip.to_light");
+            headerThemeButton.setAccessibleText(tooltipText);
+            headerThemeButton.setTooltip(new Tooltip(tooltipText));
+        }
+        if (headerLanguageButton != null) {
+            headerLanguageButton.setText(AppPreferences.getLanguage().shortLabel());
+            String langTooltip = I18n.get("lang.toggle.tooltip");
+            headerLanguageButton.setAccessibleText(langTooltip);
+            headerLanguageButton.setTooltip(new Tooltip(langTooltip));
+        }
+    }
+
+    private void indexSidebarNavigation() {
+        navigationLabels.clear();
+        navItemParts.clear();
+        if (navListBox != null) {
+            for (Node node : navListBox.getChildren()) {
+                if (node instanceof Button button && button.getStyleClass().contains("nav-item")) {
+                    enhanceNavigationButton(button);
+                }
+            }
+        }
+        for (Node node : sidebarNav.getChildren()) {
+            if (node instanceof Button button && button.getStyleClass().contains("nav-item")) {
+                enhanceNavigationButton(button);
+            }
+        }
+    }
+
+    private void enhanceNavigationButton(Button button) {
+        String labelText = button.getText();
+        navigationLabels.put(button, labelText);
+        button.setAccessibleText(labelText);
+
+        Node existingGraphic = button.getGraphic();
+        StackPane iconWrap = new StackPane();
+        iconWrap.getStyleClass().add("nav-icon-wrap");
+        iconWrap.setMinSize(20, 20);
+        iconWrap.setPrefSize(20, 20);
+        iconWrap.setMaxSize(20, 20);
+        if (existingGraphic != null) {
+            iconWrap.getChildren().add(existingGraphic);
+        }
+
+        Label textLabel = new Label(labelText);
+        textLabel.getStyleClass().add("nav-item-label");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Region activeIndicator = new Region();
+        activeIndicator.getStyleClass().add("nav-active-indicator");
+        activeIndicator.setMinSize(3, 24);
+        activeIndicator.setPrefSize(3, 24);
+        activeIndicator.setMaxSize(3, 24);
+        boolean isActive = button.getStyleClass().contains("nav-item-active");
+        activeIndicator.setOpacity(isActive ? 1.0 : 0.0);
+        activeIndicator.setScaleY(isActive ? 1.0 : 0.35);
+
+        HBox row = new HBox(12, iconWrap, textLabel, spacer, activeIndicator);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().add("nav-item-row");
+        row.prefWidthProperty().bind(button.widthProperty().subtract(18));
+
+        button.setText("");
+        button.setGraphic(row);
+        button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        navItemParts.put(button, new NavItemParts(row, textLabel, spacer, activeIndicator));
+    }
+
+    private void configureHeaderSearch() {
+        if (headerSearchField == null) {
+            return;
+        }
+        headerSearchField.focusedProperty().addListener((obs, oldVal, focused) -> {
+            if (headerSearchBox == null) {
+                return;
+            }
+            if (focused) {
+                if (!headerSearchBox.getStyleClass().contains("focused")) {
+                    headerSearchBox.getStyleClass().add("focused");
+                }
+            } else {
+                headerSearchBox.getStyleClass().remove("focused");
+            }
+        });
+
+        headerSearchField.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
+                headerSearchField.clear();
+                if (headerSearchMenu != null) {
+                    headerSearchMenu.hide();
+                }
+                contentArea.requestFocus();
+            }
+        });
+
+        headerSearchField.textProperty().addListener((obs, oldVal, newVal) -> {
+            String query = newVal == null ? "" : newVal.trim().toLowerCase(Locale.ROOT);
+            boolean isAdmin = UserSession.getInstance().isAdmin();
+            List<Button> matchedButtons = new ArrayList<>();
+            for (Map.Entry<Button, String> entry : navigationLabels.entrySet()) {
+                Button button = entry.getKey();
+                if (button == userNavigationButton && !isAdmin) {
+                    continue;
+                }
+                boolean matches = query.isEmpty() || entry.getValue().toLowerCase(Locale.ROOT).contains(query);
+                button.setVisible(matches);
+                button.setManaged(matches);
+                if (!query.isEmpty() && matches) {
+                    matchedButtons.add(button);
+                }
+            }
+            updateHeaderSearchPopup(query, matchedButtons);
+        });
+    }
+
+    private void updateHeaderSearchPopup(String query, List<Button> matchedButtons) {
+        if (headerSearchMenu != null && headerSearchMenu.isShowing()) {
+            headerSearchMenu.hide();
+        }
+        if (query.isEmpty() || matchedButtons.isEmpty() || headerSearchBox == null) {
+            return;
+        }
+        ContextMenu menu = new ContextMenu();
+        menu.getStyleClass().add("header-search-menu");
+        for (Button button : matchedButtons) {
+            String label = navigationLabels.getOrDefault(button, button.getText());
+            String route = String.valueOf(button.getUserData());
+            MenuItem item = new MenuItem(label);
+            item.setOnAction(e -> {
+                navigateTo(route);
+                headerSearchField.clear();
+                menu.hide();
+            });
+            menu.getItems().add(item);
+        }
+        headerSearchMenu = menu;
+        AppPreferences.applyTo(menu);
+        menu.show(headerSearchBox, Side.BOTTOM, 0, 6);
+        AppPreferences.applyTo(menu);
+    }
+
+    @FXML
+    private void handleHeaderSearchAction() {
+        if (headerSearchField == null) {
+            return;
+        }
+        String query = headerSearchField.getText() == null
+                ? "" : headerSearchField.getText().trim().toLowerCase(Locale.ROOT);
+        if (query.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<Button, String> entry : navigationLabels.entrySet()) {
+            Button button = entry.getKey();
+            if (button.isVisible() && entry.getValue().toLowerCase(Locale.ROOT).contains(query)) {
+                navigateTo(String.valueOf(button.getUserData()));
+                headerSearchField.clear();
+                if (headerSearchMenu != null) {
+                    headerSearchMenu.hide();
+                }
+                return;
+            }
+        }
+    }
+
+    private static final double SIDEBAR_EXPANDED_WIDTH = 260.0;
+    private static final double SIDEBAR_COLLAPSED_WIDTH = 72.0;
+    private static final String ICON_SIDEBAR_COLLAPSE =
+            "M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z M9.5 3v18 M15.5 9.5L13 12l2.5 2.5";
+    private static final String ICON_SIDEBAR_EXPAND =
+            "M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5z M9.5 3v18 M13.5 9.5L16 12l-2.5 2.5";
+    private Timeline sidebarTimeline;
+
+    private void configureSidebarShortcuts() {
+        Rectangle clip = new Rectangle();
+        clip.widthProperty().bind(sidebarNav.widthProperty());
+        clip.heightProperty().bind(sidebarNav.heightProperty());
+        sidebarNav.setClip(clip);
+
+        String collapseTooltip = I18n.get("nav.collapse");
+        sidebarCollapseButton.setAccessibleText(collapseTooltip);
+        sidebarCollapseButton.setTooltip(new Tooltip(collapseTooltip));
+
+        sidebarNav.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (oldScene != null) {
+                for (KeyCombination combo : registeredAccelerators) {
+                    oldScene.getAccelerators().remove(combo);
+                }
+            }
+            registeredAccelerators.clear();
+            if (newScene == null || disposed) {
+                return;
+            }
+            registerAccelerator(newScene,
+                    new KeyCodeCombination(KeyCode.K, KeyCombination.CONTROL_DOWN),
+                    () -> {
+                        if (headerSearchField != null) {
+                            headerSearchField.requestFocus();
+                            headerSearchField.selectAll();
+                        }
+                    });
+            registerAccelerator(newScene,
+                    new KeyCodeCombination(KeyCode.B, KeyCombination.CONTROL_DOWN),
+                    this::toggleSidebar);
+            registerAccelerator(newScene,
+                    new KeyCodeCombination(KeyCode.F5),
+                    this::refreshCurrentRoute);
+            registerAccelerator(newScene,
+                    new KeyCodeCombination(KeyCode.R, KeyCombination.CONTROL_DOWN),
+                    this::refreshCurrentRoute);
+        });
+    }
+
+    private void registerAccelerator(javafx.scene.Scene scene, KeyCombination combo, Runnable action) {
+        registeredAccelerators.add(combo);
+        scene.getAccelerators().put(combo, action);
+    }
+
+    private void refreshCurrentRoute() {
+        if (disposed) {
+            return;
+        }
+        navigateTo(currentRoute);
+        ToastNotification.show(contentArea, I18n.get("common.refreshed"));
+    }
+
+    @FXML
+    private void toggleSidebar() {
+        sidebarCollapsed = !sidebarCollapsed;
+        AppPreferences.setSidebarCollapsed(sidebarCollapsed);
+        if (sidebarTimeline != null) {
+            sidebarTimeline.stop();
+        }
+
+        if (sidebarCollapsed) {
+            sidebarNav.getStyleClass().add("sidebar-collapsed");
+            applySidebarExpandedVisibility(false);
+        } else {
+            sidebarNav.getStyleClass().remove("sidebar-collapsed");
+        }
+
+        double targetWidth = sidebarCollapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH;
+        double startWidth = sidebarNav.getWidth() > 0
+                ? sidebarNav.getWidth()
+                : (sidebarCollapsed ? SIDEBAR_EXPANDED_WIDTH : SIDEBAR_COLLAPSED_WIDTH);
+
+        sidebarTimeline = new Timeline(
+                new KeyFrame(Duration.ZERO,
+                        new KeyValue(sidebarNav.prefWidthProperty(), startWidth),
+                        new KeyValue(sidebarNav.minWidthProperty(), startWidth),
+                        new KeyValue(sidebarNav.maxWidthProperty(), startWidth)),
+                new KeyFrame(Duration.millis(200),
+                        new KeyValue(sidebarNav.prefWidthProperty(), targetWidth, Interpolator.EASE_BOTH),
+                        new KeyValue(sidebarNav.minWidthProperty(), targetWidth, Interpolator.EASE_BOTH),
+                        new KeyValue(sidebarNav.maxWidthProperty(), targetWidth, Interpolator.EASE_BOTH))
+        );
+        sidebarTimeline.setOnFinished(event -> {
+            if (!sidebarCollapsed) {
+                applySidebarExpandedVisibility(true);
+            }
+        });
+        sidebarTimeline.play();
+
+        String action = I18n.get(sidebarCollapsed ? "nav.expand" : "nav.collapse");
+        sidebarCollapseButton.setAccessibleText(action);
+        sidebarCollapseButton.setTooltip(new Tooltip(action));
+        sidebarCollapseIcon.setContent(sidebarCollapsed ? ICON_SIDEBAR_EXPAND : ICON_SIDEBAR_COLLAPSE);
+    }
+
+    private void applySidebarExpandedVisibility(boolean showText) {
+        if (sidebarBrandBadge != null) {
+            sidebarBrandBadge.setVisible(showText);
+            sidebarBrandBadge.setManaged(showText);
+        }
+        sidebarBrandTitle.setVisible(showText);
+        sidebarBrandTitle.setManaged(showText);
+        if (workspaceSectionLabel != null) {
+            workspaceSectionLabel.setVisible(showText);
+            workspaceSectionLabel.setManaged(showText);
+        }
+        if (sidebarUpdateCard != null) {
+            sidebarUpdateCard.setVisible(showText);
+            sidebarUpdateCard.setManaged(showText);
+        }
+        workspaceInfo.setVisible(showText);
+        workspaceInfo.setManaged(showText);
+        if (workspaceChevron != null) {
+            workspaceChevron.setVisible(showText);
+            workspaceChevron.setManaged(showText);
+        }
+        administrationSectionLabel.setVisible(showText && UserSession.getInstance().isAdmin());
+        administrationSectionLabel.setManaged(showText && UserSession.getInstance().isAdmin());
+        if (sidebarAvatarLabel != null) {
+            sidebarAvatarLabel.setVisible(showText);
+            sidebarAvatarLabel.setManaged(showText);
+        }
+        sidebarProfileInfo.setVisible(showText);
+        sidebarProfileInfo.setManaged(showText);
+
+        for (Map.Entry<Button, String> entry : navigationLabels.entrySet()) {
+            Button button = entry.getKey();
+            NavItemParts parts = navItemParts.get(button);
+            if (parts != null) {
+                parts.label().setVisible(showText);
+                parts.label().setManaged(showText);
+                parts.spacer().setVisible(showText);
+                parts.spacer().setManaged(showText);
+                parts.activeIndicator().setVisible(showText);
+                parts.activeIndicator().setManaged(showText);
+                parts.row().prefWidthProperty().unbind();
+                if (showText) {
+                    parts.row().prefWidthProperty().bind(button.widthProperty().subtract(18));
+                    parts.row().setAlignment(Pos.CENTER_LEFT);
+                    parts.row().setSpacing(12);
+                } else {
+                    parts.row().setPrefWidth(Region.USE_COMPUTED_SIZE);
+                    parts.row().setAlignment(Pos.CENTER);
+                    parts.row().setSpacing(0);
+                }
+            }
+            button.setTooltip(showText ? null : new Tooltip(entry.getValue()));
+        }
+    }
+
     @FXML
     private void handleNavigation(ActionEvent event) {
-
         Button button = (Button) event.getSource();
-
-        navigateTo(
-                String.valueOf(button.getUserData())
-        );
+        navigateTo(String.valueOf(button.getUserData()));
     }
 
     @FXML
     private void handleLogout() {
-
         UserSession.getInstance().clear();
-
         try {
             MainApp.showLoginView();
         } catch (IOException e) {
-            throw new IllegalStateException(
-                    "Unable to return to the login view.", e
-            );
+            throw new IllegalStateException("Unable to return to the login view.", e);
         }
     }
 
@@ -214,28 +736,68 @@ public class MainController {
 
     @FXML
     private void handleNotifications() {
-        try {
-            long count = dashboardService.charger().criticalMaterials();
-            ToastNotification.show(contentArea, count == 0
-                    ? "Aucune alerte de stock critique."
-                    : count + " article(s) ont atteint leur seuil minimum de stock.");
-        } catch (DatabaseException | RuntimeException e) {
-            showUserError("Notifications indisponibles", e.getMessage());
+        refreshNotificationBadgeAsync(true);
+    }
+
+    private void refreshNotificationBadgeAsync(boolean showToast) {
+        cancelTask(activeNotificationTask);
+        Task<Long> task = new Task<>() {
+            @Override
+            protected Long call() throws DatabaseException {
+                return dashboardService.compterMateriauxCritiques();
+            }
+        };
+        activeNotificationTask = task;
+
+        task.setOnSucceeded(event -> {
+            if (disposed || task != activeNotificationTask) {
+                return;
+            }
+            long count = task.getValue() == null ? 0L : task.getValue();
+            updateNotificationBadge(count);
+            if (showToast) {
+                ToastNotification.show(contentArea, count == 0
+                        ? I18n.get("nav.notifications.none")
+                        : I18n.format("nav.notifications.count", count));
+            }
+        });
+
+        task.setOnFailed(event -> {
+            if (disposed || task != activeNotificationTask) {
+                return;
+            }
+            if (showToast) {
+                Throwable ex = task.getException();
+                showUserError(I18n.get("nav.notifications.error"),
+                        ex == null ? null : ex.getMessage());
+            }
+        });
+
+        AppExecutors.submit(task);
+    }
+
+    private void updateNotificationBadge(long criticalCount) {
+        if (notificationBadgeDot != null) {
+            notificationBadgeDot.setVisible(criticalCount > 0);
+        }
+        if (notificationButton != null) {
+            notificationButton.setTooltip(new Tooltip(criticalCount == 0
+                    ? I18n.get("nav.notifications.none")
+                    : I18n.format("nav.notifications.count", criticalCount)));
         }
     }
 
     private void navigateTo(String route) {
         if ("users".equals(route) && !UserSession.getInstance().isAdmin()) {
-            showInfo("Accès refusé", "La gestion des utilisateurs est réservée aux administrateurs.");
+            showInfo(I18n.get("nav.access_denied.title"), I18n.get("nav.access_denied.users"));
             return;
         }
 
+        currentRoute = route;
         applyRoleBasedNavigation();
         setActiveNavigation(route);
 
-        pageBreadcrumbLabel.setText(
-                breadcrumbFor(route)
-        );
+        pageBreadcrumbLabel.setText(breadcrumbFor(route));
 
         switch (route) {
             case "dashboard" -> showDashboard();
@@ -251,14 +813,13 @@ public class MainController {
         }
     }
 
-    /** Intègre les écrans Stock et Matériel dans l'application commune. */
     private void showStockEtMateriel() {
         Ui.installerStyles(contentArea.getScene());
 
         TabPane tabs = new TabPane();
-        Tab stockTab = new Tab("Stock et mouvements", creerPageStock(new StockView()));
-        Tab materielTab = new Tab("Matériel et affectations", creerPageStock(new MaterielView()));
-        Tab budgetTab = new Tab("Budget et dépenses",creerPageStock(new DepensesView()));
+        Tab stockTab = new Tab(I18n.get("stock.tab.stock"), creerPageStock(new StockView()));
+        Tab materielTab = new Tab(I18n.get("stock.tab.materiel"), creerPageStock(new MaterielView()));
+        Tab budgetTab = new Tab(I18n.get("stock.tab.budget"), creerPageStock(new DepensesView()));
         stockTab.setClosable(false);
         materielTab.setClosable(false);
         budgetTab.setClosable(false);
@@ -283,182 +844,97 @@ public class MainController {
     }
 
     private void showOuvriers() {
-
-        try {
-            FXMLLoader loader = new FXMLLoader(
-                    getClass().getResource(
-                            "/com/chantier/view/fxml/OuvrierView.fxml"
-                    )
-            );
-
-            Parent view = loader.load();
-
-            contentArea.getChildren().setAll(view);
-
-        } catch (IOException | RuntimeException e) {
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            applyWorkspaceDialogTheme(alert);
-            alert.setTitle("Erreur");
-            alert.setHeaderText(
-                    "Impossible d'ouvrir Gestion des ouvriers"
-            );
-            alert.setContentText(e.getMessage());
-            alert.showAndWait();
-        }
+        loadModuleView("/com/chantier/view/fxml/OuvrierView.fxml", "common.error", "nav.error.open_ouvriers");
     }
+
     private void showDepenses() {
-
-        try {
-            FXMLLoader loader = new FXMLLoader(
-                    getClass().getResource(
-                            "/com/chantier/view/fxml/DepenseView.fxml"
-                    )
-            );
-    
-            Parent view = loader.load();
-    
-            contentArea.getChildren().setAll(view);
-    
-        
-        } catch (IOException | RuntimeException e) {
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            applyWorkspaceDialogTheme(alert);
-            alert.setTitle("Erreur");
-            alert.setHeaderText("Impossible d'ouvrir Gestion des dépenses");
-            alert.setContentText(e.getMessage());
-            alert.showAndWait();
-        }
+        loadModuleView("/com/chantier/view/fxml/DepenseView.fxml", "common.error", "nav.error.open_depenses");
     }
+
     private void showChantiers() {
-
-        try {
-            FXMLLoader loader = new FXMLLoader(
-                    getClass().getResource(
-                            "/com/chantier/view/fxml/ChantierView.fxml"
-                    )
-            );
-
-            Parent view = loader.load();
-
-            contentArea.getChildren().setAll(view);
-
-        } catch (IOException | RuntimeException e) {
-
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            applyWorkspaceDialogTheme(alert);
-            alert.setTitle("Erreur");
-            alert.setHeaderText(
-                    "Impossible d'ouvrir Gestion des chantiers"
-            );
-            alert.setContentText(e.getMessage());
-            alert.showAndWait();
-        }
+        loadModuleView("/com/chantier/view/fxml/ChantierView.fxml", "common.error", "nav.error.open_chantiers");
     }
 
     private void showRapports() {
-        try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource(
-                    "/com/chantier/view/fxml/RapportView.fxml"));
-            Parent view = loader.load();
-            contentArea.getChildren().setAll(view);
-        } catch (IOException | RuntimeException e) {
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            applyWorkspaceDialogTheme(alert);
-            alert.setTitle("Rapports");
-            alert.setHeaderText("Impossible d'ouvrir la synthèse des chantiers");
-            alert.setContentText(e.getMessage());
-            alert.showAndWait();
-        }
+        loadModuleView("/com/chantier/view/fxml/RapportView.fxml", "nav.rapports", "nav.error.open_rapports");
     }
 
-    // Gestion des pointages
     private void showPointages() {
-
-        try {
-            FXMLLoader loader = new FXMLLoader(
-                    getClass().getResource(
-                            "/com/chantier/view/fxml/PointageView.fxml"
-                    )
-            );
-
-            Parent view = loader.load();
-
-            contentArea.getChildren().setAll(view);
-
-        } catch (IOException | RuntimeException e) {
-
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            applyWorkspaceDialogTheme(alert);
-            alert.setTitle("Erreur");
-            alert.setHeaderText(
-                    "Impossible d'ouvrir Gestion des pointages"
-            );
-            alert.setContentText(e.getMessage());
-            alert.showAndWait();
-        }
+        loadModuleView("/com/chantier/view/fxml/PointageView.fxml", "common.error", "nav.error.open_pointages");
     }
 
     private void showStatistics() {
+        loadModuleView("/com/chantier/view/fxml/StatisticsView.fxml", "nav.statistics", "nav.error.open_statistics");
+    }
 
+    private void loadModuleView(String fxmlPath, String errorTitleKey, String errorHeaderKey) {
         try {
-            FXMLLoader loader = new FXMLLoader(
-                    getClass().getResource(
-                            "/com/chantier/view/fxml/StatisticsView.fxml"
-                    )
-            );
-
+            FXMLLoader loader = new FXMLLoader(getClass().getResource(fxmlPath), I18n.bundle());
             Parent view = loader.load();
-
             contentArea.getChildren().setAll(view);
-
         } catch (IOException | RuntimeException e) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
             applyWorkspaceDialogTheme(alert);
-            alert.setTitle("Statistiques");
-            alert.setHeaderText("Impossible de charger les statistiques");
+            alert.setTitle(I18n.get(errorTitleKey));
+            alert.setHeaderText(I18n.get(errorHeaderKey));
             alert.setContentText(e.getMessage());
             alert.showAndWait();
         }
     }
 
     private void setActiveNavigation(String route) {
+        for (Button button : navigationLabels.keySet()) {
+            boolean wasActive = button.getStyleClass().contains("nav-item-active");
+            boolean willBeActive = route.equals(button.getUserData());
+            NavItemParts parts = navItemParts.get(button);
 
-        for (Node node : sidebarNav.getChildren()) {
-
-            if (node instanceof Button button) {
-
-                button.getStyleClass().remove("nav-item-active");
-
-                if (route.equals(button.getUserData())) {
+            if (willBeActive) {
+                if (!wasActive) {
                     button.getStyleClass().add("nav-item-active");
-                    animateHover(button, 0, 0);
-                    FadeTransition fade = new FadeTransition(Duration.millis(160), button);
-                    fade.setFromValue(0.9);
-                    fade.setToValue(1);
-                    fade.setInterpolator(Interpolator.EASE_OUT);
-                    fade.playFromStart();
+                }
+                animateHover(button, 0, 0);
+                if (parts != null) {
+                    animateActiveIndicator(parts.activeIndicator(), true);
+                }
+            } else {
+                button.getStyleClass().remove("nav-item-active");
+                if (parts != null && wasActive) {
+                    animateActiveIndicator(parts.activeIndicator(), false);
+                } else if (parts != null) {
+                    parts.activeIndicator().setOpacity(0.0);
+                    parts.activeIndicator().setScaleY(0.35);
                 }
             }
         }
     }
 
+    private void animateActiveIndicator(Region indicator, boolean active) {
+        FadeTransition fade = new FadeTransition(Duration.millis(200), indicator);
+        fade.setToValue(active ? 1.0 : 0.0);
+        fade.setInterpolator(Interpolator.EASE_BOTH);
+
+        ScaleTransition scale = new ScaleTransition(Duration.millis(200), indicator);
+        scale.setToY(active ? 1.0 : 0.35);
+        scale.setInterpolator(Interpolator.EASE_BOTH);
+
+        new ParallelTransition(fade, scale).playFromStart();
+    }
+
     private void configureNavigationMotion() {
-        for (Node node : sidebarNav.getChildren()) {
-            if (node instanceof Button button && button.getStyleClass().contains("nav-item")) {
-                button.setOnMouseEntered(event -> {
-                    if (!button.getStyleClass().contains("nav-item-active")) {
-                        animateHover(button, 3, 0);
-                    }
-                });
-                button.setOnMouseExited(event -> animateHover(button, 0, 0));
-            }
+        for (Button button : navigationLabels.keySet()) {
+            button.setOnMouseEntered(event -> {
+                if (!button.getStyleClass().contains("nav-item-active") && !sidebarCollapsed) {
+                    animateHover(button, 2, 0);
+                }
+            });
+            button.setOnMouseExited(event -> animateHover(button, 0, 0));
         }
     }
 
     private void animateHover(Button button, double x, double y) {
         TranslateTransition transition = hoverTransitions.computeIfAbsent(button, target -> {
-            TranslateTransition animation = new TranslateTransition(Duration.millis(140), target);
-            animation.setInterpolator(Interpolator.EASE_OUT);
+            TranslateTransition animation = new TranslateTransition(Duration.millis(200), target);
+            animation.setInterpolator(Interpolator.EASE_BOTH);
             return animation;
         });
         transition.stop();
@@ -468,17 +944,16 @@ public class MainController {
     }
 
     private String breadcrumbFor(String route) {
-
         return switch (route) {
-            case "users" -> "Administration / Utilisateurs";
-            case "chantiers" -> "Opérations / Chantiers";
-            case "ouvriers" -> "Équipes / Personnel & Ouvriers";
-            case "pointages" -> "Équipes / Pointages";
-            case "materiaux" -> "Ressources / Matériel & Stocks";
-            case "depenses" -> "Finances / Dépenses";
-            case "rapports" -> "Finances / Rapports & Synthèse";
-            case "statistics" -> "Analyse / Statistiques";
-            default -> "Tableau de bord";
+            case "users" -> I18n.get("breadcrumb.users");
+            case "chantiers" -> I18n.get("breadcrumb.chantiers");
+            case "ouvriers" -> I18n.get("breadcrumb.ouvriers");
+            case "pointages" -> I18n.get("breadcrumb.pointages");
+            case "materiaux" -> I18n.get("breadcrumb.materiaux");
+            case "depenses" -> I18n.get("breadcrumb.depenses");
+            case "rapports" -> I18n.get("breadcrumb.rapports");
+            case "statistics" -> I18n.get("breadcrumb.statistics");
+            default -> I18n.get("breadcrumb.dashboard");
         };
     }
 
@@ -487,25 +962,79 @@ public class MainController {
     // =========================================================
 
     private void showDashboard() {
-        DashboardService.DashboardSnapshot data = null;
-        String loadError = null;
-        try {
-            data = dashboardService.charger();
-        } catch (DatabaseException | RuntimeException e) {
-            loadError = "Les données du tableau de bord n'ont pas pu être chargées : " + e.getMessage();
-        }
+        cancelTask(activeDashboardTask);
+        cancelTask(activeChartsTask);
 
-        VBox page = new VBox(20);
+        VBox loadingState = new VBox(12);
+        loadingState.setAlignment(Pos.CENTER);
+        loadingState.setMinHeight(360);
+        ProgressIndicator spinner = new ProgressIndicator();
+        spinner.setPrefSize(44, 44);
+        Label loadingLabel = new Label(I18n.get("dashboard.loading"));
+        loadingLabel.getStyleClass().add("page-subtitle");
+        loadingState.getChildren().addAll(spinner, loadingLabel);
+        contentArea.getChildren().setAll(loadingState);
+
+        Task<DashboardService.DashboardSnapshot> task = new Task<>() {
+            @Override
+            protected DashboardService.DashboardSnapshot call() throws DatabaseException {
+                return dashboardService.charger();
+            }
+        };
+        activeDashboardTask = task;
+
+        task.setOnSucceeded(event -> {
+            if (disposed || task != activeDashboardTask || !"dashboard".equals(currentRoute)) {
+                return;
+            }
+            renderDashboardPage(task.getValue(), null);
+        });
+
+        task.setOnFailed(event -> {
+            if (disposed || task != activeDashboardTask || !"dashboard".equals(currentRoute)) {
+                return;
+            }
+            Throwable ex = task.getException();
+            String message = ex == null || ex.getMessage() == null
+                    ? I18n.get("dashboard.chart.error_unknown")
+                    : ex.getMessage();
+            renderDashboardPage(null, I18n.format("dashboard.load_error", message));
+        });
+
+        AppExecutors.submit(task);
+    }
+
+    private void renderDashboardPage(DashboardService.DashboardSnapshot data, String loadError) {
+        updateNotificationBadge(data == null ? 0 : data.criticalMaterials());
+
+        VBox page = new VBox(18);
         page.getStyleClass().add("dashboard-page");
         page.setFillWidth(true);
 
-        String name = sessionUtilisateur == null ? "Chef de chantier" : sessionUtilisateur.getNom();
-        Label title = new Label("Bonjour, " + name);
+        String name = sessionUtilisateur == null
+                ? I18n.get("dashboard.default_name")
+                : sessionUtilisateur.getNom();
+        String todayLabel = I18n.formatFullDate(LocalDate.now());
+        Label title = new Label(I18n.format("dashboard.greeting", name));
         title.getStyleClass().add("page-title");
-        Label subtitle = new Label("Connecté en tant que " + sessionRole + "  •  " +
-                capitalizeFirst(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRENCH))));
+        Label subtitle = new Label(I18n.format("dashboard.connected_as", sessionRole, todayLabel));
         subtitle.getStyleClass().add("page-subtitle");
-        VBox greeting = new VBox(5, title, subtitle);
+        VBox greetingText = new VBox(4, title, subtitle);
+        HBox.setHgrow(greetingText, Priority.ALWAYS);
+
+        Label datePill = new Label(I18n.formatShortDate(LocalDate.now()));
+        datePill.getStyleClass().add("dashboard-toolbar-pill");
+
+        Button refreshButton = new Button(I18n.get("common.refresh"));
+        refreshButton.getStyleClass().add("btn-secondary");
+        refreshButton.setOnAction(event -> showDashboard());
+
+        Button reportsQuickBtn = new Button(I18n.get("dashboard.reports_btn"));
+        reportsQuickBtn.getStyleClass().add("btn-ghost-detail");
+        reportsQuickBtn.setOnAction(event -> navigateTo("rapports"));
+
+        HBox greetingRow = new HBox(10, greetingText, datePill, refreshButton, reportsQuickBtn);
+        greetingRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
 
         if (loadError != null) {
             Label error = new Label(loadError);
@@ -514,36 +1043,74 @@ public class MainController {
             page.getChildren().add(error);
         }
 
-        HBox metrics = new HBox(14);
+        HBox metrics = new HBox(0);
         metrics.getStyleClass().add("dashboard-metrics");
+        String presenceDescriptor = data == null
+                ? I18n.get("dashboard.metric.assigned_workers.note")
+                : presenceBadge(data);
+        String alertDescriptor = data == null
+                ? I18n.get("dashboard.metric.stock_watched")
+                : (data.criticalMaterials() == 0
+                        ? I18n.get("dashboard.metric.stock_ok")
+                        : I18n.format("dashboard.metric.stock_alerts", data.criticalMaterials()));
+        String alertBadgeClass = data != null && data.criticalMaterials() > 0
+                ? "metric-badge-danger" : "metric-badge-amber";
         metrics.getChildren().addAll(
-                metricCard("Chantiers actifs", data == null ? "—" : Long.toString(data.activeProjects()),
-                        "En cours d'exécution", "M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5", "metric-amber", null),
-                metricCard("Ouvriers affectés", data == null ? "—" : Integer.toString(data.assignedWorkers()),
-                        "Affectations actives aujourd'hui", "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8M22 21v-2a4 4 0 0 0-3-3.87", "metric-blue",
-                        data == null ? null : presenceBadge(data)),
-                budgetMetric(data),
-                metricCard("Alertes matériel", data == null ? "—" : Long.toString(data.criticalMaterials()),
-                        "Articles au seuil minimum", "M12 3 22 21H2L12 3zM12 9v5M12 17h.01", "metric-red",
-                        data == null ? null : (data.criticalMaterials() > 0 ? "Stock à vérifier" : "Stock normal"))
+                metricCard(
+                        I18n.get("dashboard.metric.active_sites"),
+                        data == null ? "—" : Long.toString(data.activeProjects()),
+                        I18n.get("dashboard.metric.active_sites.note"),
+                        null
+                ),
+                metricDivider(),
+                metricCard(
+                        I18n.get("dashboard.metric.assigned_workers"),
+                        data == null ? "—" : Integer.toString(data.assignedWorkers()),
+                        presenceDescriptor,
+                        null
+                ),
+                metricDivider(),
+                metricCard(
+                        I18n.get("dashboard.metric.total_expenses"),
+                        data == null ? "—" : formatMoney(data.spent()),
+                        alertDescriptor,
+                        alertBadgeClass
+                ),
+                metricDivider(),
+                budgetMetric(data)
         );
 
-        HBox middle = new HBox(16);
-        middle.getStyleClass().add("dashboard-middle");
+        ChartCard barresCard = construireCarteGraphique(
+                I18n.get("dashboard.chart.progress.title"),
+                I18n.get("dashboard.chart.progress.subtitle"),
+                null, null);
+        ChartCard camembertCard = construireCarteGraphique(
+                I18n.get("dashboard.chart.tasks.title"),
+                I18n.get("dashboard.chart.tasks.subtitle"),
+                I18n.get("dashboard.chart.tasks.btn"), () -> navigateTo("statistics"));
+        conteneurBarresAvancement = barresCard.body();
+        conteneurCamembertStatuts = camembertCard.body();
+
         VBox projectPanel = buildProjectPanel(data);
         VBox expensePanel = buildExpensePanel(data);
-        HBox.setHgrow(projectPanel, Priority.ALWAYS);
-        projectPanel.setMaxWidth(Double.MAX_VALUE);
-        expensePanel.setMinWidth(235);
-        expensePanel.setPrefWidth(285);
-        expensePanel.setMaxWidth(330);
-        middle.getChildren().addAll(projectPanel, expensePanel);
 
-        // Itération 3 : rangée analytique (BarChart + PieChart), chargée en asynchrone.
-        HBox analytics = construireRangGraphiques();
+        VBox leftColumn = new VBox(16, barresCard.card(), projectPanel);
+        leftColumn.getStyleClass().add("dashboard-left-column");
+        HBox.setHgrow(leftColumn, Priority.ALWAYS);
+        leftColumn.setMaxWidth(Double.MAX_VALUE);
+
+        VBox rightColumn = new VBox(16, camembertCard.card(), expensePanel);
+        rightColumn.getStyleClass().add("dashboard-right-column");
+        rightColumn.setMinWidth(290);
+        rightColumn.setPrefWidth(340);
+        rightColumn.setMaxWidth(370);
+
+        HBox bentoColumns = new HBox(16, leftColumn, rightColumn);
+        bentoColumns.getStyleClass().add("dashboard-bento-columns");
+        chargerGraphiquesAsynchronement();
 
         VBox actionsPanel = buildQuickActions(data);
-        page.getChildren().addAll(greeting, metrics, analytics, middle, actionsPanel);
+        page.getChildren().addAll(greetingRow, metrics, bentoColumns, actionsPanel);
 
         ScrollPane scrollPane = new ScrollPane(page);
         scrollPane.setFitToWidth(true);
@@ -552,38 +1119,8 @@ public class MainController {
         contentArea.getChildren().setAll(scrollPane);
     }
 
-    // ——— Itération 3 : construction et chargement asynchrone des graphiques ———
-
-    /**
-     * Construit la rangée analytique du tableau de bord : une carte BarChart
-     * (avancement à deux niveaux par chantier actif) et une carte PieChart
-     * (répartition des tâches par statut). Le chargement des données est
-     * déclenché immédiatement de façon asynchrone.
-     */
-    private HBox construireRangGraphiques() {
-        HBox rang = new HBox(16);
-        rang.getStyleClass().add("dashboard-analytics");
-
-        conteneurBarresAvancement = construireCarteGraphique(
-                "Avancement par chantier actif",
-                "Taux global : moyenne des tâches par phase, puis moyenne des phases");
-        conteneurCamembertStatuts = construireCarteGraphique(
-                "Répartition des tâches par statut",
-                "À faire, En cours, Terminée et En retard");
-
-        HBox.setHgrow(conteneurBarresAvancement, Priority.ALWAYS);
-        HBox.setHgrow(conteneurCamembertStatuts, Priority.ALWAYS);
-        conteneurBarresAvancement.setMaxWidth(Double.MAX_VALUE);
-        conteneurCamembertStatuts.setMaxWidth(Double.MAX_VALUE);
-
-        rang.getChildren().addAll(conteneurBarresAvancement, conteneurCamembertStatuts);
-        chargerGraphiquesAsynchronement();
-        return rang;
-    }
-
-    /** Crée une carte (titre, sous-titre, zone de contenu) pour un graphique. */
-    private VBox construireCarteGraphique(String titre, String sousTitre) {
-        VBox carte = new VBox(6);
+    private ChartCard construireCarteGraphique(String titre, String sousTitre, String actionText, Runnable onAction) {
+        VBox carte = new VBox(8);
         carte.getStyleClass().addAll("panel", "dashboard-panel", "chart-card");
 
         Label titreLabel = new Label(titre);
@@ -594,49 +1131,60 @@ public class MainController {
 
         VBox contenu = new VBox();
         contenu.getStyleClass().add("chart-card-contenu");
+        contenu.setAlignment(Pos.CENTER);
         VBox.setVgrow(contenu, Priority.ALWAYS);
 
         carte.getChildren().addAll(titreLabel, sousTitreLabel, contenu);
-        return carte;
+        if (actionText != null && onAction != null) {
+            Button detailBtn = new Button(actionText);
+            detailBtn.getStyleClass().add("btn-ghost-detail");
+            detailBtn.setMaxWidth(Double.MAX_VALUE);
+            detailBtn.setOnAction(e -> onAction.run());
+            carte.getChildren().add(detailBtn);
+        }
+        return new ChartCard(carte, contenu);
     }
 
-    /**
-     * Charge les statistiques dans un {@link Task} exécuté hors du thread
-     * d'application JavaFX : le SQL (agrégations MySQL) ne bloque jamais l'UI.
-     * Les résultats sont appliqués sur le thread FX via les callbacks de la tâche.
-     */
     private void chargerGraphiquesAsynchronement() {
-        if (conteneurBarresAvancement == null || conteneurCamembertStatuts == null) {
+        if (disposed || conteneurBarresAvancement == null || conteneurCamembertStatuts == null) {
             return;
         }
+        cancelTask(activeChartsTask);
 
-        // Indicateurs de progression pendant le chargement.
         ProgressIndicator indicateurBarres = new ProgressIndicator();
-        indicateurBarres.setPrefSize(64, 64);
+        indicateurBarres.setPrefSize(44, 44);
         ProgressIndicator indicateurCamembert = new ProgressIndicator();
-        indicateurCamembert.setPrefSize(64, 64);
+        indicateurCamembert.setPrefSize(44, 44);
         conteneurBarresAvancement.getChildren().setAll(indicateurBarres);
         conteneurCamembertStatuts.getChildren().setAll(indicateurCamembert);
 
         Task<TableauBordStatistiques> tache = statistiquesService.chargerStatistiques();
-        tache.setOnSucceeded(event -> afficherGraphiques(tache.getValue()));
-        tache.setOnFailed(event -> afficherErreurGraphiques(tache.getException()));
+        activeChartsTask = tache;
 
-        Thread worker = new Thread(tache, "chargement-statistiques-dashboard");
-        worker.setDaemon(true);
-        worker.start();
+        tache.setOnSucceeded(event -> {
+            if (disposed || tache != activeChartsTask) {
+                return;
+            }
+            afficherGraphiques(tache.getValue());
+        });
+        tache.setOnFailed(event -> {
+            if (disposed || tache != activeChartsTask) {
+                return;
+            }
+            afficherErreurGraphiques(tache.getException());
+        });
+
+        AppExecutors.submit(tache);
     }
 
-    /** Applique les statistiques chargées aux deux conteneurs de graphiques. */
     private void afficherGraphiques(TableauBordStatistiques statistiques) {
-        if (statistiques == null) {
+        if (statistiques == null || conteneurBarresAvancement == null || conteneurCamembertStatuts == null) {
             return;
         }
 
-        // BarChart : taux d'avancement à deux niveaux par chantier actif.
         if (statistiques.avancementsParChantier().isEmpty()) {
             conteneurBarresAvancement.getChildren().setAll(
-                    messageGraphiqueVide("Aucun chantier actif."));
+                    messageGraphiqueVide(I18n.get("dashboard.chart.progress.empty")));
         } else {
             BarChart<String, Number> barres =
                     BarreAvancementChantiers.construire(statistiques.avancementsParChantier());
@@ -644,12 +1192,11 @@ public class MainController {
             conteneurBarresAvancement.getChildren().setAll(barres);
         }
 
-        // PieChart : répartition des tâches par statut.
         boolean aucuneTache = statistiques.repartitionParStatut().stream()
                 .allMatch(repartition -> repartition.nombreTaches() == 0);
         if (aucuneTache) {
             conteneurCamembertStatuts.getChildren().setAll(
-                    messageGraphiqueVide("Aucune tâche enregistrée."));
+                    messageGraphiqueVide(I18n.get("dashboard.chart.tasks.empty")));
         } else {
             PieChart camembert = PieChartStatutsTaches.construire(
                     statistiques.repartitionParStatut());
@@ -658,38 +1205,35 @@ public class MainController {
         }
     }
 
-    /** Message affiché quand un graphique n'a aucune donnée à représenter. */
     private Label messageGraphiqueVide(String texte) {
         Label message = new Label(texte);
         message.getStyleClass().add("empty-dashboard-note");
         return message;
     }
 
-    /** Remplace les deux graphiques par un message d'erreur lisible. */
     private void afficherErreurGraphiques(Throwable exception) {
+        if (conteneurBarresAvancement == null || conteneurCamembertStatuts == null) {
+            return;
+        }
         String detail = exception == null || exception.getMessage() == null
-                ? "erreur inconnue"
+                ? I18n.get("dashboard.chart.error_unknown")
                 : exception.getMessage();
 
-        Label erreurBarres = new Label("Graphiques indisponibles : " + detail);
+        Label erreurBarres = new Label(I18n.format("dashboard.chart.error", detail));
         erreurBarres.getStyleClass().addAll("inline-feedback", "feedback-danger");
         erreurBarres.setWrapText(true);
         conteneurBarresAvancement.getChildren().setAll(erreurBarres);
 
-        Label erreurCamembert = new Label("Graphiques indisponibles : " + detail);
+        Label erreurCamembert = new Label(I18n.format("dashboard.chart.error", detail));
         erreurCamembert.getStyleClass().addAll("inline-feedback", "feedback-danger");
         erreurCamembert.setWrapText(true);
         conteneurCamembertStatuts.getChildren().setAll(erreurCamembert);
     }
 
-    /**
-     * Rafraîchissement temps réel appelé par le bus d'événements après toute
-     * modification en base. N'agit que si le tableau de bord est toujours
-     * affiché (conteneurs rattachés à une scène), évitant tout travail inutile
-     * et neutralisant les abonnements des contrôleurs précédemment détachés.
-     */
     private void rafraichirGraphiques() {
-        boolean tableauDeBordAffiche = conteneurBarresAvancement != null
+        boolean tableauDeBordAffiche = !disposed
+                && "dashboard".equals(currentRoute)
+                && conteneurBarresAvancement != null
                 && conteneurCamembertStatuts != null
                 && conteneurBarresAvancement.getScene() != null
                 && conteneurCamembertStatuts.getScene() != null;
@@ -698,47 +1242,41 @@ public class MainController {
         }
     }
 
-    private VBox metricCard(String heading, String value, String note, String icon,
-                            String colorStyle, String badgeText) {
-        VBox card = new VBox(12);
+    private VBox metricCard(String heading, String value, String descriptor, String badgeVariantClass) {
+        VBox card = new VBox(8);
         card.getStyleClass().add("metric-card");
-        HBox top = new HBox(10);
-        top.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        StackPane symbol = dashboardIcon(icon, "metric-icon", colorStyle);
         Label title = new Label(heading);
         title.getStyleClass().add("metric-heading");
-        top.getChildren().addAll(symbol, title);
         Label number = new Label(value);
         number.getStyleClass().add("metric-value");
-        Label description = new Label(note);
-        description.getStyleClass().add("metric-note");
-        card.getChildren().addAll(top, number);
-        if (badgeText != null && !badgeText.isBlank()) {
-            Label badge = new Label(badgeText);
-            badge.getStyleClass().addAll("metric-badge", colorStyle.equals("metric-red") ? "badge-warning" : "badge-soft");
-            card.getChildren().add(badge);
-        }
-        card.getChildren().add(description);
+        Label badge = new Label(descriptor);
+        badge.getStyleClass().addAll("metric-badge", badgeVariantClass == null ? "badge-soft" : badgeVariantClass);
+        card.getChildren().addAll(title, number, badge);
         HBox.setHgrow(card, Priority.ALWAYS);
         card.setMaxWidth(Double.MAX_VALUE);
         return card;
     }
 
+    private Region metricDivider() {
+        Region divider = new Region();
+        divider.getStyleClass().add("dashboard-metric-divider");
+        divider.setMinWidth(1);
+        divider.setPrefWidth(1);
+        divider.setMaxWidth(1);
+        return divider;
+    }
+
     private VBox budgetMetric(DashboardService.DashboardSnapshot data) {
-        VBox card = new VBox(10);
+        VBox card = new VBox(7);
         card.getStyleClass().add("metric-card");
-        HBox top = new HBox(10);
-        top.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        StackPane symbol = dashboardIcon("M3 6h18v15H3zM3 9h18M16 14h2", "metric-icon", "metric-green");
-        Label heading = new Label("Budget consommé");
+        Label heading = new Label(I18n.get("dashboard.metric.total_budget"));
         heading.getStyleClass().add("metric-heading");
-        top.getChildren().addAll(symbol, heading);
 
         BigDecimal spent = data == null || data.spent() == null ? BigDecimal.ZERO : data.spent();
         BigDecimal budget = data == null || data.budget() == null ? BigDecimal.ZERO : data.budget();
         double ratio = budget.signum() > 0 ? spent.doubleValue() / budget.doubleValue() : 0;
         double clamped = Math.max(0, Math.min(1, ratio));
-        Label number = new Label(data == null ? "—" : formatMoney(spent));
+        Label number = new Label(data == null ? "—" : formatMoney(budget));
         number.getStyleClass().add("metric-value");
         HBox progressLine = new HBox(8);
         progressLine.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
@@ -746,12 +1284,14 @@ public class MainController {
         progress.getStyleClass().add("budget-progress");
         progress.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(progress, Priority.ALWAYS);
-        Label percent = new Label(data == null || budget.signum() <= 0 ? "—" : String.format(Locale.FRANCE, "%.0f%%", ratio * 100));
+        Label percent = new Label(data == null || budget.signum() <= 0 ? "—" : String.format(I18n.locale(), "%.0f%%", ratio * 100));
         percent.getStyleClass().add("metric-percent");
         progressLine.getChildren().addAll(progress, percent);
-        Label note = new Label(data == null ? "Données indisponibles" : "Sur " + formatMoney(budget) + " alloués");
+        Label note = new Label(data == null
+                ? I18n.get("dashboard.metric.unavailable")
+                : I18n.format("dashboard.metric.spent", formatMoney(spent)));
         note.getStyleClass().add("metric-note");
-        card.getChildren().addAll(top, number, progressLine, note);
+        card.getChildren().addAll(heading, number, progressLine, note);
         HBox.setHgrow(card, Priority.ALWAYS);
         card.setMaxWidth(Double.MAX_VALUE);
         return card;
@@ -762,15 +1302,16 @@ public class MainController {
         panel.getStyleClass().addAll("panel", "dashboard-panel", "projects-panel");
         HBox header = new HBox(12);
         header.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        Label title = new Label("Suivi des chantiers en cours");
+        Label title = new Label(I18n.get("dashboard.projects.title"));
         title.getStyleClass().add("section-title");
         HBox.setHgrow(title, Priority.ALWAYS);
         TextField search = new TextField();
-        search.setPromptText("Rechercher");
+        search.setPromptText(I18n.get("dashboard.projects.search"));
         search.getStyleClass().add("dashboard-search");
         search.setPrefWidth(170);
         ComboBox<String> filter = new ComboBox<>();
         filter.getItems().addAll("Tous", "En cours", "Planifié", "Suspendu", "Terminé");
+        I18n.configureStatusCombo(filter);
         filter.setValue("En cours");
         filter.getStyleClass().add("dashboard-filter");
         header.getChildren().addAll(title, search, filter);
@@ -784,7 +1325,14 @@ public class MainController {
             column.setHgrow(Priority.ALWAYS);
             rows.getColumnConstraints().add(column);
         }
-        String[] headings = {"CHANTIER", "AVANCEMENT", "ÉTAT", "OUVRIERS", "FIN ESTIMÉE", ""};
+        String[] headings = {
+                I18n.get("dashboard.projects.col.site"),
+                I18n.get("dashboard.projects.col.progress"),
+                I18n.get("dashboard.projects.col.status"),
+                I18n.get("dashboard.projects.col.workers"),
+                I18n.get("dashboard.projects.col.finish"),
+                ""
+        };
         for (int i = 0; i < headings.length; i++) {
             Label label = new Label(headings[i]);
             label.getStyleClass().add("project-column-heading");
@@ -816,7 +1364,9 @@ public class MainController {
         };
         List<DashboardService.ProjectSummary> visible = projects.stream().filter(matches).toList();
         if (visible.isEmpty()) {
-            Label empty = new Label(projects.isEmpty() ? "Aucun chantier enregistré." : "Aucun chantier ne correspond à la recherche.");
+            Label empty = new Label(projects.isEmpty()
+                    ? I18n.get("dashboard.projects.empty_none")
+                    : I18n.get("dashboard.projects.empty_filter"));
             empty.getStyleClass().add("empty-dashboard-note");
             rows.add(empty, 0, 1, 6, 1);
             return;
@@ -836,7 +1386,7 @@ public class MainController {
 
             VBox progressCell = new VBox(5);
             HBox progressLabels = new HBox();
-            Label progressTitle = new Label("Avancement");
+            Label progressTitle = new Label(I18n.get("dashboard.projects.progress_label"));
             progressTitle.getStyleClass().add("project-client");
             Label progressValue = new Label(chantier.getAvancement() + "%");
             progressValue.getStyleClass().add("project-progress-value");
@@ -847,14 +1397,14 @@ public class MainController {
             progressBar.setMaxWidth(Double.MAX_VALUE);
             progressCell.getChildren().addAll(progressLabels, progressBar);
 
-            Label status = new Label(chantier.getEtat() == null ? "Inconnu" : chantier.getEtat());
+            Label status = new Label(I18n.translateStatus(chantier.getEtat()));
             status.getStyleClass().addAll("status-pill", statusStyle(chantier.getEtat()));
-            Label workers = new Label(item.ouvriers() + " ouvriers");
+            Label workers = new Label(I18n.format("dashboard.projects.workers_count", item.ouvriers()));
             workers.getStyleClass().add("project-cell-text");
-            Label finish = new Label(formatDate(chantier.getDateFinPrevue()));
+            Label finish = new Label(I18n.formatShortDate(chantier.getDateFinPrevue()));
             finish.getStyleClass().add("project-cell-text");
             finish.setWrapText(true);
-            Button details = new Button("Détails");
+            Button details = new Button(I18n.get("common.details"));
             details.getStyleClass().addAll("btn-secondary", "project-details-button");
             details.setOnAction(event -> navigateTo("chantiers"));
 
@@ -872,88 +1422,96 @@ public class MainController {
     private VBox buildExpensePanel(DashboardService.DashboardSnapshot data) {
         VBox panel = new VBox(12);
         panel.getStyleClass().addAll("panel", "dashboard-panel", "expense-panel");
-        Label title = new Label("Répartition des dépenses");
+        Label title = new Label(I18n.get("dashboard.expenses.title"));
         title.getStyleClass().add("section-title");
-        Label caption = new Label("Montants enregistrés par catégorie");
+        Label caption = new Label(I18n.get("dashboard.expenses.subtitle"));
         caption.getStyleClass().add("metric-note");
 
         List<DashboardService.ExpenseCategory> expenses = data == null ? List.of() : data.expenses();
-        PieChart chart = new PieChart();
+        CategoryAxis categoryAxis = new CategoryAxis();
+        NumberAxis amountAxis = new NumberAxis();
+        amountAxis.setForceZeroInRange(true);
+        AreaChart<String, Number> chart = new AreaChart<>(categoryAxis, amountAxis);
         chart.setLegendVisible(false);
-        chart.setLabelsVisible(false);
         chart.setAnimated(false);
-        chart.setClockwise(true);
-        chart.setStartAngle(90);
-        chart.setPrefSize(190, 190);
-        chart.setMinSize(165, 165);
-        String[] sliceStyles = {
-                "expense-slice-sage", "expense-slice-blue", "expense-slice-violet",
-                "expense-slice-amber", "expense-slice-rose", "expense-slice-slate"
-        };
+        chart.setCreateSymbols(true);
+        chart.setPrefHeight(220);
+        chart.setMinHeight(190);
+        categoryAxis.setLabel(null);
+        amountAxis.setLabel(null);
+        XYChart.Series<String, Number> expenseSeries = new XYChart.Series<>();
+        expenseSeries.setName(I18n.get("dashboard.expenses.series"));
         for (DashboardService.ExpenseCategory category : expenses) {
-            PieChart.Data slice = new PieChart.Data(category.label(), category.amount().doubleValue());
-            String styleClass = sliceStyles[chart.getData().size() % sliceStyles.length];
-            slice.nodeProperty().addListener((observable, oldNode, node) -> {
-                if (node != null) node.getStyleClass().add(styleClass);
+            XYChart.Data<String, Number> point = new XYChart.Data<>(category.label(), category.amount().doubleValue());
+            point.nodeProperty().addListener((observable, oldNode, node) -> {
+                if (node != null) {
+                    Tooltip.install(node, new Tooltip(category.label() + " : " + formatMoney(category.amount())));
+                }
             });
-            chart.getData().add(slice);
+            expenseSeries.getData().add(point);
         }
-        StackPane chartStack = new StackPane(chart);
-        chartStack.getStyleClass().add("expense-chart-wrap");
-        Circle hole = new Circle(44);
-        hole.getStyleClass().add("expense-chart-hole");
-        BigDecimal totalExpenses = data == null || data.spent() == null ? BigDecimal.ZERO : data.spent();
-        Label chartTotal = new Label(abbreviatedMoney(totalExpenses));
-        chartTotal.getStyleClass().add("expense-chart-total");
-        StackPane chartCenter = new StackPane(hole, chartTotal);
-        chartCenter.setAlignment(javafx.geometry.Pos.CENTER);
-        StackPane.setAlignment(chartCenter, javafx.geometry.Pos.CENTER);
-        chartStack.getChildren().add(chartCenter);
+        chart.getData().add(expenseSeries);
 
         VBox legend = new VBox(9);
         legend.getStyleClass().add("expense-legend");
         if (expenses.isEmpty()) {
-            Label empty = new Label("Aucune dépense enregistrée.");
+            Label empty = new Label(I18n.get("dashboard.expenses.empty"));
             empty.getStyleClass().add("empty-dashboard-note");
             legend.getChildren().add(empty);
         } else {
-            for (int i = 0; i < expenses.size(); i++) {
-                DashboardService.ExpenseCategory category = expenses.get(i);
+            for (DashboardService.ExpenseCategory category : expenses) {
                 HBox line = new HBox(8);
                 line.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-                Label swatch = new Label();
-                swatch.getStyleClass().add("expense-legend-swatch");
-                swatch.getStyleClass().add(
-                        sliceStyles[i % sliceStyles.length].replace("expense-slice-", "expense-swatch-")
-                );
                 Label categoryName = new Label(category.label());
                 categoryName.getStyleClass().add("expense-legend-label");
-                Label amount = new Label(percentOf(category.amount(), totalExpenses) + "%");
+                Label amount = new Label(formatMoney(category.amount()));
                 amount.getStyleClass().add("expense-legend-percent");
                 HBox.setHgrow(categoryName, Priority.ALWAYS);
-                line.getChildren().addAll(swatch, categoryName, amount);
+                line.getStyleClass().add("expense-detail-row");
+                line.getChildren().addAll(categoryName, amount);
                 legend.getChildren().add(line);
             }
         }
-        panel.getChildren().addAll(title, caption, chartStack, legend);
+        panel.getChildren().addAll(title, caption);
+        if (expenses.isEmpty()) {
+            Label empty = new Label(I18n.get("dashboard.expenses.empty"));
+            empty.getStyleClass().add("empty-dashboard-note");
+            panel.getChildren().add(empty);
+        } else {
+            VBox.setVgrow(chart, Priority.ALWAYS);
+            panel.getChildren().addAll(chart, legend);
+        }
+        Button manageExpenses = new Button(I18n.get("dashboard.expenses.manage"));
+        manageExpenses.getStyleClass().add("btn-ghost-detail");
+        manageExpenses.setMaxWidth(Double.MAX_VALUE);
+        manageExpenses.setOnAction(event -> navigateTo("depenses"));
+        panel.getChildren().add(manageExpenses);
         return panel;
     }
 
     private VBox buildQuickActions(DashboardService.DashboardSnapshot data) {
         VBox panel = new VBox(12);
-        Label title = new Label("Accès rapides & actions");
+        Label title = new Label(I18n.get("dashboard.actions.title"));
         title.getStyleClass().add("section-title");
         HBox cards = new HBox(12);
         cards.getStyleClass().add("quick-actions-row");
         cards.getChildren().addAll(
-                quickAction("M12 8v4l3 2M22 12a10 10 0 1 1-3-7.5", "Pointer les ouvriers", "Saisir la présence du jour", "action-amber",
-                        () -> openAttendanceDialog(data)),
-                quickAction("M5 3h14v18l-7-4-7 4zM9 8h6M9 12h6M9 16h3", "Ajouter une dépense", "Enregistrer un achat", "action-blue",
-                        () -> navigateTo("depenses")),
-                quickAction("M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10", "Inventaire stock", "Consulter les ressources", "action-green",
-                        () -> navigateTo("materiaux")),
-                quickAction("M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 16h6", "Rapport PDF", "Exporter les indicateurs", "action-purple",
-                        this::showPdfUnavailable)
+                quickAction("M12 8v4l3 2M22 12a10 10 0 1 1-3-7.5",
+                        I18n.get("dashboard.actions.attendance.title"),
+                        I18n.get("dashboard.actions.attendance.note"),
+                        "action-amber", () -> openAttendanceDialog(data)),
+                quickAction("M5 3h14v18l-7-4-7 4zM9 8h6M9 12h6M9 16h3",
+                        I18n.get("dashboard.actions.expense.title"),
+                        I18n.get("dashboard.actions.expense.note"),
+                        "action-blue", () -> navigateTo("depenses")),
+                quickAction("M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10",
+                        I18n.get("dashboard.actions.stock.title"),
+                        I18n.get("dashboard.actions.stock.note"),
+                        "action-green", () -> navigateTo("materiaux")),
+                quickAction("M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 16h6",
+                        I18n.get("dashboard.actions.reports.title"),
+                        I18n.get("dashboard.actions.reports.note"),
+                        "action-purple", () -> navigateTo("rapports"))
         );
         panel.getChildren().addAll(title, cards);
         return panel;
@@ -990,7 +1548,8 @@ public class MainController {
 
     private void openAttendanceDialog(DashboardService.DashboardSnapshot data) {
         if (sessionUtilisateur == null) {
-            showUserError("Pointage impossible", "Une session utilisateur est nécessaire pour enregistrer un pointage.");
+            showUserError(I18n.get("dashboard.attendance.impossible"),
+                    I18n.get("dashboard.attendance.session_required"));
             return;
         }
         List<DashboardService.ProjectSummary> activeProjects = data == null ? List.of() : data.projects().stream()
@@ -998,15 +1557,16 @@ public class MainController {
                         && project.chantier().getEtat().equalsIgnoreCase("En cours"))
                 .toList();
         if (activeProjects.isEmpty()) {
-            ToastNotification.show(contentArea, "Aucun chantier en cours n'est disponible pour le pointage.");
+            ToastNotification.show(contentArea, I18n.get("dashboard.attendance.no_active_site"));
             return;
         }
 
         Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("Pointage des ouvriers");
-        dialog.setHeaderText("Enregistrer la présence du jour");
-        ButtonType saveType = new ButtonType("Enregistrer", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(saveType, ButtonType.CANCEL);
+        dialog.setTitle(I18n.get("dashboard.attendance.title"));
+        dialog.setHeaderText(I18n.get("dashboard.attendance.header"));
+        ButtonType saveType = new ButtonType(I18n.get("common.save"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelType = new ButtonType(I18n.get("common.cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().addAll(saveType, cancelType);
 
         ComboBox<DashboardService.ProjectSummary> projectBox = new ComboBox<>(FXCollections.observableArrayList(activeProjects));
         projectBox.setConverter(new StringConverter<>() {
@@ -1025,6 +1585,7 @@ public class MainController {
         });
         workerBox.setMaxWidth(Double.MAX_VALUE);
         ComboBox<String> statusBox = new ComboBox<>(FXCollections.observableArrayList("Present", "Absent", "Retard"));
+        I18n.configureStatusCombo(statusBox);
         statusBox.setValue("Present");
         Spinner<Double> hours = new Spinner<>();
         hours.setValueFactory(new SpinnerValueFactory.DoubleSpinnerValueFactory(0, 24, 8, 0.5));
@@ -1040,7 +1601,7 @@ public class MainController {
                 if (!workerBox.getItems().isEmpty()) workerBox.getSelectionModel().selectFirst();
             } catch (DatabaseException e) {
                 workerBox.getItems().clear();
-                showUserError("Chargement du pointage impossible", e.getMessage());
+                showUserError(I18n.get("dashboard.attendance.load_error"), e.getMessage());
             }
         };
         projectBox.setOnAction(event -> refreshWorkers.run());
@@ -1050,13 +1611,13 @@ public class MainController {
         GridPane form = new GridPane();
         form.setHgap(12);
         form.setVgap(12);
-        form.add(new Label("Chantier"), 0, 0);
+        form.add(new Label(I18n.get("dashboard.attendance.site")), 0, 0);
         form.add(projectBox, 1, 0);
-        form.add(new Label("Ouvrier"), 0, 1);
+        form.add(new Label(I18n.get("dashboard.attendance.worker")), 0, 1);
         form.add(workerBox, 1, 1);
-        form.add(new Label("Statut"), 0, 2);
+        form.add(new Label(I18n.get("dashboard.attendance.status")), 0, 2);
         form.add(statusBox, 1, 2);
-        form.add(new Label("Heures"), 0, 3);
+        form.add(new Label(I18n.get("dashboard.attendance.hours")), 0, 3);
         form.add(hours, 1, 3);
         GridPane.setHgrow(projectBox, Priority.ALWAYS);
         GridPane.setHgrow(workerBox, Priority.ALWAYS);
@@ -1071,23 +1632,21 @@ public class MainController {
             DashboardService.ProjectSummary project = projectBox.getValue();
             Ouvrier worker = workerBox.getValue();
             if (project == null || worker == null) {
-                showUserError("Pointage incomplet", "Choisissez un chantier et un ouvrier affecté.");
+                showUserError(I18n.get("dashboard.attendance.incomplete"),
+                        I18n.get("dashboard.attendance.incomplete_msg"));
                 return;
             }
             try {
                 dashboardService.enregistrerPointage(worker.getIdOuvrier(), project.chantier().getIdChantier(),
                         sessionUtilisateur.getIdUser(), statusBox.getValue(), BigDecimal.valueOf(hours.getValue()));
-                ToastNotification.show(contentArea, "Pointage enregistré pour " + worker.getNom() + " " + worker.getPrenom()
-                        + " : " + statusBox.getValue().toLowerCase(Locale.FRENCH) + ".");
+                ToastNotification.show(contentArea, I18n.format("dashboard.attendance.saved",
+                        worker.getNom() + " " + worker.getPrenom(),
+                        I18n.translateStatus(statusBox.getValue())));
                 showDashboard();
             } catch (DatabaseException | IllegalArgumentException e) {
-                showUserError("Erreur de pointage", e.getMessage());
+                showUserError(I18n.get("dashboard.attendance.error"), e.getMessage());
             }
         }
-    }
-
-    private void showPdfUnavailable() {
-        ToastNotification.show(contentArea, "L'export PDF n'est pas encore intégré.");
     }
 
     private void showInfo(String title, String message) {
@@ -1100,21 +1659,20 @@ public class MainController {
     }
 
     private void applyWorkspaceDialogTheme(Dialog<?> dialog) {
-        var stylesheet = MainController.class.getResource("/css/style.css");
-        if (stylesheet == null) {
-            throw new IllegalStateException("Missing workspace stylesheet: /css/style.css");
-        }
-
-        String stylesheetUrl = stylesheet.toExternalForm();
-        if (!dialog.getDialogPane().getStylesheets().contains(stylesheetUrl)) {
-            dialog.getDialogPane().getStylesheets().add(stylesheetUrl);
+        AppPreferences.applyTo(dialog);
+        for (ButtonType type : dialog.getDialogPane().getButtonTypes()) {
+            Node button = dialog.getDialogPane().lookupButton(type);
+            if (button instanceof Button control) {
+                control.getStyleClass().add(type == ButtonType.OK || type.getButtonData() == ButtonBar.ButtonData.OK_DONE
+                        ? "btn-primary" : "btn-secondary");
+            }
         }
     }
 
     private String presenceBadge(DashboardService.DashboardSnapshot data) {
-        if (data.assignedWorkers() <= 0) return "Aucun ouvrier affecté";
+        if (data.assignedWorkers() <= 0) return I18n.get("dashboard.metric.no_workers");
         int percentage = (int) Math.round(data.presentWorkers() * 100.0 / data.assignedWorkers());
-        return percentage + "% présents";
+        return I18n.format("dashboard.metric.present_percent", percentage);
     }
 
     private String statusStyle(String status) {
@@ -1128,26 +1686,8 @@ public class MainController {
         };
     }
 
-    private int percentOf(BigDecimal amount, BigDecimal total) {
-        return total == null || total.signum() <= 0 ? 0 : (int) Math.round(amount.doubleValue() * 100 / total.doubleValue());
-    }
-
     private String formatMoney(BigDecimal amount) {
-        NumberFormat format = NumberFormat.getNumberInstance(Locale.FRENCH);
-        format.setMaximumFractionDigits(0);
-        format.setMinimumFractionDigits(0);
-        return format.format(amount == null ? BigDecimal.ZERO : amount) + " DH";
-    }
-
-    private String abbreviatedMoney(BigDecimal amount) {
-        double value = amount == null ? 0 : amount.doubleValue();
-        if (value >= 1_000_000) return String.format(Locale.FRANCE, "%.1f M", value / 1_000_000);
-        if (value >= 1_000) return String.format(Locale.FRANCE, "%.0f k", value / 1_000);
-        return String.format(Locale.FRANCE, "%.0f", value);
-    }
-
-    private String formatDate(LocalDate date) {
-        return date == null ? "À définir" : date.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.FRENCH));
+        return I18n.formatMoney(amount);
     }
 
     private String initialsFor(String fullName) {
@@ -1158,31 +1698,21 @@ public class MainController {
         return initials.toString().toUpperCase(Locale.ROOT);
     }
 
-    private String capitalizeFirst(String text) {
-        if (text == null || text.isEmpty()) return text;
-        return text.substring(0, 1).toUpperCase(Locale.FRENCH) + text.substring(1);
-    }
-
     // =========================================================
     // PLACEHOLDER
     // =========================================================
 
     private void showPlaceholder(String module) {
-
         VBox page = new VBox(8);
         page.getStyleClass().add("placeholder-page");
 
         Label title = new Label(module);
         title.getStyleClass().add("page-title");
 
-        Label message = new Label(
-                "Module en attente d'intégration"
-        );
-
+        Label message = new Label(I18n.get("dashboard.placeholder.msg"));
         message.getStyleClass().add("page-subtitle");
 
         page.getChildren().addAll(title, message);
-
         contentArea.getChildren().setAll(page);
     }
 
@@ -1192,7 +1722,7 @@ public class MainController {
 
     private void showUtilisateurs() {
         if (!UserSession.getInstance().isAdmin()) {
-            showInfo("Accès refusé", "La gestion des utilisateurs est réservée aux administrateurs.");
+            showInfo(I18n.get("nav.access_denied.title"), I18n.get("nav.access_denied.users"));
             return;
         }
 
@@ -1215,199 +1745,103 @@ public class MainController {
         HBox.setHgrow(listPanel, Priority.ALWAYS);
         listPanel.setMaxWidth(Double.MAX_VALUE);
 
-        workspace.getChildren().addAll(
-                listPanel,
-                editorPanel
-        );
-
+        workspace.getChildren().addAll(listPanel, editorPanel);
         contentArea.getChildren().setAll(workspace);
 
         try {
-
             loadRoleOptions();
             refreshUtilisateurs();
-
-            setInformationalFeedback(
-                    "Sélectionnez un compte ou créez-en un."
-            );
-
-        } catch (DatabaseException e) {
-
-            showUserError(
-                    "Chargement des utilisateurs impossible",
-                    e.getMessage()
-            );
-        } catch (SecurityException | IllegalArgumentException e) {
-            showUserError("Chargement des utilisateurs impossible", e.getMessage());
+            setInformationalFeedback(I18n.get("users.feedback.select"));
+        } catch (DatabaseException | SecurityException | IllegalArgumentException e) {
+            showUserError(I18n.get("users.error.load"), e.getMessage());
         }
     }
 
     private VBox createUtilisateurListPanel() {
-
         VBox panel = new VBox(16);
-
-        panel.getStyleClass().addAll(
-                "panel",
-                "user-list-panel"
-        );
+        panel.getStyleClass().addAll("panel", "user-list-panel");
 
         HBox heading = new HBox(8);
         heading.getStyleClass().add("panel-heading");
 
-        Label title = new Label("Utilisateurs");
+        Label title = new Label(I18n.get("users.title"));
         title.getStyleClass().add("section-title");
-
         HBox.setHgrow(title, Priority.ALWAYS);
 
-        Label count = new Label("Comptes");
+        Label count = new Label(I18n.get("users.badge"));
         count.getStyleClass().add("quiet-badge");
-
         heading.getChildren().addAll(title, count);
 
         HBox filters = new HBox(8);
         filters.getStyleClass().add("user-filters");
 
         searchField = new TextField();
-        searchField.setPromptText(
-                "Rechercher par nom, identifiant ou rôle"
-        );
+        searchField.setPromptText(I18n.get("users.search"));
         searchField.getStyleClass().add("form-input");
-
         HBox.setHgrow(searchField, Priority.ALWAYS);
 
         statusFilter = new ComboBox<>(
-                FXCollections.observableArrayList(
-                        "Tous",
-                        "Actifs",
-                        "Inactifs"
-                )
+                FXCollections.observableArrayList("Tous", "Actifs", "Inactifs")
         );
-
+        I18n.configureStatusCombo(statusFilter);
         statusFilter.setValue("Tous");
         statusFilter.getStyleClass().add("form-input");
-        statusFilter.setPrefWidth(112);
+        statusFilter.setPrefWidth(124);
 
-        filters.getChildren().addAll(
-                searchField,
-                statusFilter
-        );
+        filters.getChildren().addAll(searchField, statusFilter);
 
         utilisateurTable = createUtilisateurTable();
-
         VBox.setVgrow(utilisateurTable, Priority.ALWAYS);
 
-        filteredUtilisateurs = new FilteredList<>(
-                utilisateurs,
-                utilisateur -> true
-        );
-
-        SortedList<Utilisateur> sortedUtilisateurs =
-                new SortedList<>(filteredUtilisateurs);
-
-        sortedUtilisateurs.comparatorProperty().bind(
-                utilisateurTable.comparatorProperty()
-        );
-
+        filteredUtilisateurs = new FilteredList<>(utilisateurs, utilisateur -> true);
+        SortedList<Utilisateur> sortedUtilisateurs = new SortedList<>(filteredUtilisateurs);
+        sortedUtilisateurs.comparatorProperty().bind(utilisateurTable.comparatorProperty());
         utilisateurTable.setItems(sortedUtilisateurs);
 
-        searchField.textProperty().addListener(
-                (observable, oldValue, newValue) ->
-                        updateUserFilter()
-        );
+        searchField.textProperty().addListener((observable, oldValue, newValue) -> updateUserFilter());
+        statusFilter.valueProperty().addListener((observable, oldValue, newValue) -> updateUserFilter());
 
-        statusFilter.valueProperty().addListener(
-                (observable, oldValue, newValue) ->
-                        updateUserFilter()
-        );
-
-        panel.getChildren().addAll(
-                heading,
-                filters,
-                utilisateurTable
-        );
-
+        panel.getChildren().addAll(heading, filters, utilisateurTable);
         return panel;
     }
 
     private TableView<Utilisateur> createUtilisateurTable() {
-
         TableView<Utilisateur> table = new TableView<>();
-
         table.getStyleClass().add("data-table");
-
-        table.setPlaceholder(
-                new Label("Aucun utilisateur trouvé.")
-        );
-
-        table.setColumnResizePolicy(
-                TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
-        );
-
+        table.setPlaceholder(new Label(I18n.get("users.empty")));
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setFixedCellSize(40);
 
-        TableColumn<Utilisateur, String> nameColumn =
-                new TableColumn<>("NOM");
+        TableColumn<Utilisateur, String> nameColumn = new TableColumn<>(I18n.get("users.col.name"));
+        nameColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(cell.getValue().getNom()));
 
-        nameColumn.setCellValueFactory(
-                cell -> new ReadOnlyStringWrapper(
-                        cell.getValue().getNom()
-                )
-        );
+        TableColumn<Utilisateur, String> loginColumn = new TableColumn<>(I18n.get("users.col.login"));
+        loginColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(cell.getValue().getLogin()));
 
-        TableColumn<Utilisateur, String> loginColumn =
-                new TableColumn<>("IDENTIFIANT");
+        TableColumn<Utilisateur, String> roleColumn = new TableColumn<>(I18n.get("users.col.role"));
+        roleColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
+                roleNames.getOrDefault(cell.getValue().getIdRole(), I18n.get("common.unknown"))
+        ));
 
-        loginColumn.setCellValueFactory(
-                cell -> new ReadOnlyStringWrapper(
-                        cell.getValue().getLogin()
-                )
-        );
-
-        TableColumn<Utilisateur, String> roleColumn =
-                new TableColumn<>("RÔLE");
-
-        roleColumn.setCellValueFactory(
-                cell -> new ReadOnlyStringWrapper(
-                        roleNames.getOrDefault(
-                                cell.getValue().getIdRole(),
-                                "Inconnu"
-                        )
-                )
-        );
-
-        TableColumn<Utilisateur, String> statusColumn =
-                new TableColumn<>("STATUT");
-
-        statusColumn.setCellValueFactory(
-                cell -> new ReadOnlyStringWrapper(
-                        cell.getValue().isActif()
-                                ? "Actif"
-                                : "Inactif"
-                )
-        );
+        TableColumn<Utilisateur, String> statusColumn = new TableColumn<>(I18n.get("users.col.status"));
+        statusColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
+                cell.getValue().isActif() ? "Actif" : "Inactif"
+        ));
 
         statusColumn.setCellFactory(column -> new TableCell<>() {
-
             private final Label statusPill = new Label();
 
             @Override
             protected void updateItem(String status, boolean empty) {
-
                 super.updateItem(status, empty);
-
                 if (empty || status == null) {
                     setGraphic(null);
                 } else {
-
-                    statusPill.setText(status);
-
+                    statusPill.setText(I18n.translateStatus(status));
                     statusPill.getStyleClass().setAll(
                             "status-pill",
-                            "Actif".equals(status)
-                                    ? "status-active"
-                                    : "status-inactive"
+                            "Actif".equals(status) ? "status-active" : "status-inactive"
                     );
-
                     setGraphic(statusPill);
                 }
             }
@@ -1418,23 +1852,13 @@ public class MainController {
         roleColumn.setPrefWidth(120);
         statusColumn.setPrefWidth(88);
 
-        table.getColumns().addAll(
-                List.of(
-                        nameColumn,
-                        loginColumn,
-                        roleColumn,
-                        statusColumn
-                )
-        );
+        table.getColumns().addAll(List.of(nameColumn, loginColumn, roleColumn, statusColumn));
 
-        table.getSelectionModel()
-                .selectedItemProperty()
-                .addListener((observable, oldValue, newValue) -> {
-
-                    if (newValue != null) {
-                        populateForm(newValue);
-                    }
-                });
+        table.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue != null) {
+                populateForm(newValue);
+            }
+        });
         TableContextMenuSupport.install(
                 table,
                 this::showUtilisateurDetails,
@@ -1451,84 +1875,66 @@ public class MainController {
     }
 
     private void showUtilisateurDetails(Utilisateur utilisateur) {
-        ToastNotification.show(utilisateurTable,
-                "Nom : " + utilisateur.getNom()
-                        + "\nIdentifiant : " + utilisateur.getLogin()
-                        + "\nRôle : " + roleNames.getOrDefault(
-                                utilisateur.getIdRole(), "Inconnu")
-                        + "\nStatut : " + (utilisateur.isActif() ? "Actif" : "Inactif")
-        );
+        ToastNotification.show(utilisateurTable, I18n.format("users.details",
+                utilisateur.getNom(),
+                utilisateur.getLogin(),
+                roleNames.getOrDefault(utilisateur.getIdRole(), I18n.get("common.unknown")),
+                I18n.translateStatus(utilisateur.isActif() ? "Actif" : "Inactif")));
     }
 
     private VBox createUtilisateurEditor() {
-
         VBox editor = new VBox(16);
-
-        editor.getStyleClass().addAll(
-                "panel",
-                "user-editor-panel"
-        );
+        editor.getStyleClass().addAll("panel", "user-editor-panel");
 
         HBox heading = new HBox(8);
         heading.getStyleClass().add("panel-heading");
 
-        formModeLabel = new Label("Nouvel utilisateur");
+        formModeLabel = new Label(I18n.get("users.form.new"));
         formModeLabel.getStyleClass().add("section-title");
-
         HBox.setHgrow(formModeLabel, Priority.ALWAYS);
 
-        Button clearButton = new Button("Effacer");
+        Button clearButton = new Button(I18n.get("common.clear"));
         clearButton.getStyleClass().add("btn-secondary");
         clearButton.setOnAction(event -> clearForm());
+        heading.getChildren().addAll(formModeLabel, clearButton);
 
-        heading.getChildren().addAll(
-                formModeLabel,
-                clearButton
-        );
-
-        nomField = textInput("Nom complet");
-        loginField = textInput("Identifiant de connexion");
+        nomField = textInput(I18n.get("users.form.name_prompt"));
+        loginField = textInput(I18n.get("users.form.login_prompt"));
 
         passwordField = new PasswordField();
-        passwordField.setPromptText("Obligatoire à la création");
+        passwordField.setPromptText(I18n.get("users.form.password_required"));
         passwordField.getStyleClass().add("form-input");
 
         roleBox = new ComboBox<>();
-        roleBox.setPromptText("Sélectionner un rôle");
+        roleBox.setPromptText(I18n.get("users.form.role_prompt"));
         roleBox.getStyleClass().add("form-input");
         roleBox.setMaxWidth(Double.MAX_VALUE);
 
-        actifCheckBox = new CheckBox("Compte actif");
+        actifCheckBox = new CheckBox(I18n.get("users.form.active"));
         actifCheckBox.setSelected(true);
 
         VBox fields = new VBox(
                 16,
-                fieldGroup("Nom complet", nomField),
-                fieldGroup("Identifiant", loginField),
-                fieldGroup("Mot de passe", passwordField),
-                fieldGroup("Rôle", roleBox),
+                fieldGroup(I18n.get("users.form.name"), nomField),
+                fieldGroup(I18n.get("users.form.login"), loginField),
+                fieldGroup(I18n.get("users.form.password"), passwordField),
+                fieldGroup(I18n.get("users.form.role"), roleBox),
                 actifCheckBox
         );
-
         fields.getStyleClass().add("editor-fields");
 
-        saveButton = new Button("Créer");
+        saveButton = new Button(I18n.get("common.create"));
         saveButton.getStyleClass().add("btn-primary");
         saveButton.setMaxWidth(Double.MAX_VALUE);
         saveButton.setOnAction(event -> saveUtilisateur());
 
-        deleteButton = new Button("Supprimer");
+        deleteButton = new Button(I18n.get("common.delete"));
         deleteButton.getStyleClass().add("btn-danger-ghost");
         deleteButton.setMaxWidth(Double.MAX_VALUE);
         deleteButton.setDisable(true);
         deleteButton.setOnAction(event -> deleteUtilisateur());
 
-        HBox actions = new HBox(
-                8,
-                saveButton,
-                deleteButton
-        );
-
+        HBox actions = new HBox(8, saveButton, deleteButton);
         HBox.setHgrow(saveButton, Priority.ALWAYS);
         HBox.setHgrow(deleteButton, Priority.ALWAYS);
 
@@ -1536,33 +1942,22 @@ public class MainController {
         statusLabel.setWrapText(true);
         statusLabel.getStyleClass().add("inline-feedback");
 
-        editor.getChildren().addAll(
-                heading,
-                fields,
-                actions,
-                statusLabel
-        );
-
+        editor.getChildren().addAll(heading, fields, actions, statusLabel);
         return editor;
     }
 
     private TextField textInput(String prompt) {
-
         TextField field = new TextField();
         field.setPromptText(prompt);
         field.getStyleClass().add("form-input");
-
         return field;
     }
 
     private VBox fieldGroup(String labelText, Node field) {
-
         Label label = new Label(labelText);
         label.getStyleClass().add("field-label");
-
         VBox group = new VBox(8, label, field);
         group.getStyleClass().add("field-group");
-
         return group;
     }
 
@@ -1573,244 +1968,132 @@ public class MainController {
             roles.add(role);
             roleNames.put(role.id(), role.name());
         }
-
-        roleBox.setItems(
-                FXCollections.observableArrayList(roles)
-        );
+        roleBox.setItems(FXCollections.observableArrayList(roles));
     }
 
     private void refreshUtilisateurs() throws DatabaseException {
-
-        utilisateurs.setAll(
-                utilisateurService.listerTous()
-        );
-
+        utilisateurs.setAll(utilisateurService.listerTous());
         updateUserFilter();
     }
 
     private void updateUserFilter() {
-
-        if (
-                filteredUtilisateurs == null
-                        || searchField == null
-                        || statusFilter == null
-        ) {
+        if (filteredUtilisateurs == null || searchField == null || statusFilter == null) {
             return;
         }
 
-        String query = searchField.getText()
-                .trim()
-                .toLowerCase(Locale.ROOT);
-
+        String query = searchField.getText().trim().toLowerCase(Locale.ROOT);
         String status = statusFilter.getValue();
 
         filteredUtilisateurs.setPredicate(utilisateur -> {
-
-            boolean matchesStatus =
-                    "Actifs".equals(status)
-                            ? utilisateur.isActif()
-                            : !"Inactifs".equals(status)
-                            || !utilisateur.isActif();
+            boolean matchesStatus = "Actifs".equals(status)
+                    ? utilisateur.isActif()
+                    : !"Inactifs".equals(status) || !utilisateur.isActif();
 
             String role = roleNames.getOrDefault(
-                    utilisateur.getIdRole(),
-                    "Inconnu"
+                    utilisateur.getIdRole(), I18n.get("common.unknown")
             ).toLowerCase(Locale.ROOT);
 
-            boolean matchesQuery =
-                    query.isEmpty()
-                            || utilisateur.getNom()
-                            .toLowerCase(Locale.ROOT)
-                            .contains(query)
-                            || utilisateur.getLogin()
-                            .toLowerCase(Locale.ROOT)
-                            .contains(query)
-                            || role.contains(query);
+            boolean matchesQuery = query.isEmpty()
+                    || utilisateur.getNom().toLowerCase(Locale.ROOT).contains(query)
+                    || utilisateur.getLogin().toLowerCase(Locale.ROOT).contains(query)
+                    || role.contains(query);
 
             return matchesStatus && matchesQuery;
         });
     }
 
     private void saveUtilisateur() {
-
         boolean creating = selectedUtilisateur == null;
-
         if (!validateForm(creating)) {
             return;
         }
 
         Utilisateur utilisateur = formUtilisateur();
-
         try {
-
             if (creating) {
-
                 utilisateurService.ajouter(utilisateur);
-
                 refreshUtilisateurs();
                 clearForm();
-
-                setFormFeedback("Utilisateur créé.", true);
-
+                setFormFeedback(I18n.get("users.feedback.created"), true);
             } else {
-
-                utilisateur.setIdUser(
-                        selectedUtilisateur.getIdUser()
-                );
-
+                utilisateur.setIdUser(selectedUtilisateur.getIdUser());
                 if (passwordField.getText().isEmpty()) {
-                    utilisateur.setMotDePasseHash(
-                            selectedUtilisateur.getMotDePasseHash()
-                    );
+                    utilisateur.setMotDePasseHash(selectedUtilisateur.getMotDePasseHash());
                 }
-
                 if (utilisateurService.modifier(utilisateur)) {
-
                     refreshUtilisateurs();
                     clearForm();
-
-                    setFormFeedback(
-                            "Modifications enregistrées.",
-                            true
-                    );
-
+                    setFormFeedback(I18n.get("users.feedback.updated"), true);
                 } else {
-
-                    setFormFeedback(
-                            "Aucun utilisateur correspondant n'a été modifié.",
-                            false
-                    );
+                    setFormFeedback(I18n.get("users.feedback.none_updated"), false);
                 }
             }
-
         } catch (DatabaseException | SecurityException | IllegalArgumentException e) {
-            showUserError(
-                    creating ? "Création de l'utilisateur impossible"
-                            : "Modification de l'utilisateur impossible",
-                    e.getMessage()
-            );
+            showUserError(I18n.get(creating ? "users.error.create" : "users.error.update"), e.getMessage());
         }
     }
 
     private void deleteUtilisateur() {
-
         if (!UserSession.getInstance().isAdmin()) {
-            showUserError("Accès refusé", "La suppression est réservée aux administrateurs.");
+            showUserError(I18n.get("nav.access_denied.title"), I18n.get("users.error.delete_admin"));
             return;
         }
-
         if (selectedUtilisateur == null) {
-
-            showUserError(
-                    "Suppression impossible",
-                    "Sélectionnez un utilisateur à supprimer."
-            );
-
+            showUserError(I18n.get("users.error.delete"), I18n.get("users.error.delete_none"));
             return;
         }
 
-        Alert confirmation = new Alert(
-                Alert.AlertType.CONFIRMATION
-        );
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
         applyWorkspaceDialogTheme(confirmation);
+        confirmation.setTitle(I18n.get("users.delete.title"));
+        confirmation.setHeaderText(I18n.get("users.delete.header"));
+        confirmation.setContentText(I18n.format("users.delete.confirm", selectedUtilisateur.getLogin()));
 
-        confirmation.setTitle("Supprimer l'utilisateur");
-        confirmation.setHeaderText("Confirmer la suppression");
-
-        confirmation.setContentText(
-                "Supprimer le compte « "
-                        + selectedUtilisateur.getLogin()
-                        + " » ?"
-        );
-
-        Optional<ButtonType> answer =
-                confirmation.showAndWait();
-
-        if (
-                answer.isEmpty()
-                        || answer.get() != ButtonType.OK
-        ) {
+        Optional<ButtonType> answer = confirmation.showAndWait();
+        if (answer.isEmpty() || answer.get() != ButtonType.OK) {
             return;
         }
 
         try {
-
-            if (
-                    utilisateurService.supprimer(
-                            selectedUtilisateur.getIdUser()
-                    )
-            ) {
-
+            if (utilisateurService.supprimer(selectedUtilisateur.getIdUser())) {
                 refreshUtilisateurs();
                 clearForm();
-
-                setFormFeedback("Utilisateur supprimé.", true);
-
+                setFormFeedback(I18n.get("users.feedback.deleted"), true);
             } else {
-
-                setFormFeedback(
-                        "Aucun utilisateur correspondant n'a été supprimé.",
-                        false
-                );
+                setFormFeedback(I18n.get("users.feedback.none_deleted"), false);
             }
-
         } catch (DatabaseException | SecurityException | IllegalArgumentException e) {
-            showUserError("Suppression de l'utilisateur impossible", e.getMessage());
+            showUserError(I18n.get("users.error.delete"), e.getMessage());
         }
     }
 
     private boolean validateForm(boolean passwordRequired) {
-
         clearInvalidFormFields();
-
         if (nomField.getText().isBlank()) {
             invalidField(nomField);
-            showUserError("Informations incomplètes", "Le nom complet est obligatoire.");
+            showUserError(I18n.get("users.error.incomplete"), I18n.get("users.error.name_required"));
             return false;
         }
         if (loginField.getText().isBlank()) {
             invalidField(loginField);
-
-            showUserError(
-                    "Informations incomplètes",
-                    "L'identifiant est obligatoire."
-            );
-
+            showUserError(I18n.get("users.error.incomplete"), I18n.get("users.error.login_required"));
             return false;
         }
-
-        if (
-                passwordRequired
-                        && passwordField.getText().isBlank()
-        ) {
+        if (passwordRequired && passwordField.getText().isBlank()) {
             invalidField(passwordField);
-
-            showUserError(
-                    "Informations incomplètes",
-                    "Le mot de passe est obligatoire pour créer un compte."
-            );
-
+            showUserError(I18n.get("users.error.incomplete"), I18n.get("users.error.password_required"));
             return false;
         }
-
         if (roleBox.getValue() == null) {
             invalidField(roleBox);
-
-            showUserError(
-                    "Rôle manquant",
-                    "Veuillez sélectionner un rôle."
-            );
-
+            showUserError(I18n.get("users.error.role_missing_title"), I18n.get("users.error.role_missing"));
             return false;
         }
-
         return true;
     }
 
     private Utilisateur formUtilisateur() {
-
         RoleOption role = roleBox.getValue();
-
         return new Utilisateur(
                 nomField.getText().trim(),
                 loginField.getText().trim(),
@@ -1821,62 +2104,41 @@ public class MainController {
     }
 
     private void populateForm(Utilisateur utilisateur) {
-
         selectedUtilisateur = utilisateur;
-
-        formModeLabel.setText("Modifier l'utilisateur");
-        saveButton.setText("Enregistrer");
+        formModeLabel.setText(I18n.get("users.form.edit"));
+        saveButton.setText(I18n.get("common.save"));
         deleteButton.setDisable(false);
 
         nomField.setText(utilisateur.getNom());
         loginField.setText(utilisateur.getLogin());
-
         passwordField.clear();
-        passwordField.setPromptText(
-                "Laisser vide pour conserver"
-        );
-
-        actifCheckBox.setSelected(
-                utilisateur.isActif()
-        );
+        passwordField.setPromptText(I18n.get("users.form.password_keep"));
+        actifCheckBox.setSelected(utilisateur.isActif());
 
         roleBox.getItems().stream()
-                .filter(
-                        role -> role.id()
-                                == utilisateur.getIdRole()
-                )
+                .filter(role -> role.id() == utilisateur.getIdRole())
                 .findFirst()
                 .ifPresent(roleBox::setValue);
 
-        setInformationalFeedback(
-                "Mot de passe inchangé si le champ reste vide."
-        );
+        setInformationalFeedback(I18n.get("users.form.password_hint"));
     }
 
     private void clearForm() {
-
         selectedUtilisateur = null;
-
         if (utilisateurTable != null) {
             utilisateurTable.getSelectionModel().clearSelection();
         }
-
         nomField.clear();
         loginField.clear();
         passwordField.clear();
-
-        passwordField.setPromptText(
-                "Obligatoire à la création"
-        );
-
+        passwordField.setPromptText(I18n.get("users.form.password_required"));
         roleBox.getSelectionModel().clearSelection();
         clearInvalidFormFields();
         actifCheckBox.setSelected(true);
 
-        formModeLabel.setText("Nouvel utilisateur");
-        saveButton.setText("Créer");
+        formModeLabel.setText(I18n.get("users.form.new"));
+        saveButton.setText(I18n.get("common.create"));
         deleteButton.setDisable(true);
-
         setFormFeedback("", false);
     }
 
@@ -1892,48 +2154,20 @@ public class MainController {
         }
     }
 
-    private void setFormFeedback(
-            String message,
-            boolean success
-    ) {
-
-        if (statusLabel == null) {
-            return;
-        }
-
+    private void setFormFeedback(String message, boolean success) {
+        if (statusLabel == null) return;
         statusLabel.setText(message);
-
-        statusLabel.getStyleClass().removeAll(
-                "feedback-success",
-                "feedback-danger",
-                "feedback-info"
-        );
-
+        statusLabel.getStyleClass().removeAll("feedback-success", "feedback-danger", "feedback-info");
         if (!message.isEmpty()) {
-
-            statusLabel.getStyleClass().add(
-                    success
-                            ? "feedback-success"
-                            : "feedback-danger"
-            );
+            statusLabel.getStyleClass().add(success ? "feedback-success" : "feedback-danger");
             if (success) ToastNotification.show(statusLabel, message);
         }
     }
 
     private void setInformationalFeedback(String message) {
-
-        if (statusLabel == null) {
-            return;
-        }
-
+        if (statusLabel == null) return;
         statusLabel.setText(message);
-
-        statusLabel.getStyleClass().removeAll(
-                "feedback-success",
-                "feedback-danger",
-                "feedback-info"
-        );
-
+        statusLabel.getStyleClass().removeAll("feedback-success", "feedback-danger", "feedback-info");
         if (!message.isEmpty()) {
             statusLabel.getStyleClass().add("feedback-info");
         }
@@ -1943,25 +2177,24 @@ public class MainController {
         boolean admin = UserSession.getInstance().isAdmin();
         userNavigationButton.setVisible(admin);
         userNavigationButton.setManaged(admin);
-        administrationSectionLabel.setVisible(admin);
-        administrationSectionLabel.setManaged(admin);
+        administrationSectionLabel.setVisible(admin && !sidebarCollapsed);
+        administrationSectionLabel.setManaged(admin && !sidebarCollapsed);
     }
 
     private void showUserError(String title, String message) {
         String details = message == null || message.isBlank()
-                ? "Une erreur est survenue pendant la gestion des utilisateurs."
+                ? I18n.get("users.error.generic")
                 : message;
         setFormFeedback(title + " : " + details, false);
         Alert alert = new Alert(Alert.AlertType.ERROR);
         applyWorkspaceDialogTheme(alert);
-        alert.setTitle("Gestion des utilisateurs");
+        alert.setTitle(I18n.get("users.title"));
         alert.setHeaderText(title);
         alert.setContentText(details);
         alert.showAndWait();
     }
 
     private record RoleOption(int id, String name) {
-
         @Override
         public String toString() {
             return name;

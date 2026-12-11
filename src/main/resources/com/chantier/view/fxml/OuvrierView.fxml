@@ -1,19 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
 <BorderPane xmlns="http://javafx.com/javafx/21"
             xmlns:fx="http://javafx.com/fxml/1"
-fx:controller="com.chantier.controller.OuvrierController"
-styleClass="root">
+            fx:controller="com.chantier.controller.OuvrierController"
+            styleClass="module-page">
 
     <top>
         <VBox spacing="6" styleClass="content-area">
-            <Label text="Gestion des ouvriers" styleClass="page-title"/>
-            <Label text="Gestion de la main-d'œuvre et des qualifications"
-                   styleClass="page-subtitle"/>
+            <Label text="%ouvriers.title" styleClass="page-title"/>
+            <Label text="%ouvriers.subtitle" styleClass="page-subtitle"/>
         </VBox>
     </top>
 
@@ -28,7 +26,7 @@ styleClass="root">
                 <VBox spacing="20" styleClass="content-area">
 
                     <VBox spacing="16" styleClass="panel">
-                        <Label text="Informations de l'ouvrier"
+                        <Label text="%ouvriers.section.info"
                                styleClass="section-title"/>
 
                         <GridPane hgap="16" vgap="14">
@@ -39,59 +37,59 @@ styleClass="root">
                                 <ColumnConstraints hgrow="ALWAYS"/>
                             </columnConstraints>
 
-                            <Label text="Nom" styleClass="field-label"
+                            <Label text="%ouvriers.form.lastname" styleClass="field-label"
                                    GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-                            <TextField fx:id="nomField" promptText="Nom"
+                            <TextField fx:id="nomField" promptText="%ouvriers.form.lastname"
                                        styleClass="form-input"
                                        GridPane.rowIndex="0" GridPane.columnIndex="1"/>
 
-                            <Label text="Prénom" styleClass="field-label"
+                            <Label text="%ouvriers.form.firstname" styleClass="field-label"
                                    GridPane.rowIndex="0" GridPane.columnIndex="2"/>
-                            <TextField fx:id="prenomField" promptText="Prénom"
+                            <TextField fx:id="prenomField" promptText="%ouvriers.form.firstname"
                                        styleClass="form-input"
                                        GridPane.rowIndex="0" GridPane.columnIndex="3"/>
 
-                            <Label text="CIN" styleClass="field-label"
+                            <Label text="%ouvriers.form.cin" styleClass="field-label"
                                    GridPane.rowIndex="1" GridPane.columnIndex="0"/>
-                            <TextField fx:id="cinField" promptText="CIN"
+                            <TextField fx:id="cinField" promptText="%ouvriers.form.cin"
                                        styleClass="form-input"
                                        GridPane.rowIndex="1" GridPane.columnIndex="1"/>
 
-                            <Label text="Téléphone" styleClass="field-label"
+                            <Label text="%ouvriers.form.phone" styleClass="field-label"
                                    GridPane.rowIndex="1" GridPane.columnIndex="2"/>
-                            <TextField fx:id="telephoneField" promptText="Téléphone"
+                            <TextField fx:id="telephoneField" promptText="%ouvriers.form.phone"
                                        styleClass="form-input"
                                        GridPane.rowIndex="1" GridPane.columnIndex="3"/>
 
-                            <Label text="Salaire / jour" styleClass="field-label"
+                            <Label text="%ouvriers.form.salary" styleClass="field-label"
                                    GridPane.rowIndex="2" GridPane.columnIndex="0"/>
-                            <TextField fx:id="salaireField" promptText="Salaire journalier"
+                            <TextField fx:id="salaireField" promptText="%ouvriers.form.salary_prompt"
                                        styleClass="form-input"
                                        GridPane.rowIndex="2" GridPane.columnIndex="1"/>
 
-                            <Label text="Qualification" styleClass="field-label"
+                            <Label text="%ouvriers.form.qualification" styleClass="field-label"
                                    GridPane.rowIndex="2" GridPane.columnIndex="2"/>
                             <ComboBox fx:id="qualificationCombo"
-                                      promptText="Choisir une qualification"
+                                      promptText="%ouvriers.form.qualification_prompt"
                                       maxWidth="Infinity"
                                       styleClass="form-input"
                                       GridPane.rowIndex="2" GridPane.columnIndex="3"/>
 
-                            <Label text="Statut" styleClass="field-label"
+                            <Label text="%ouvriers.form.status" styleClass="field-label"
                                    GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-                            <CheckBox fx:id="actifCheck" text="Actif" selected="true"
+                            <CheckBox fx:id="actifCheck" text="%ouvriers.form.active" selected="true"
                                       GridPane.rowIndex="3" GridPane.columnIndex="1"/>
                         </GridPane>
 
                         <HBox spacing="10">
-                            <Button text="Ajouter" onAction="#ajouterOuvrier"
+                            <Button text="%common.add" onAction="#ajouterOuvrier"
                                     styleClass="btn-primary"/>
-                            <Button text="Modifier" onAction="#modifierOuvrier"
+                            <Button text="%common.edit" onAction="#modifierOuvrier"
                                     styleClass="btn-secondary"/>
-                            <Button fx:id="deleteButton" text="Supprimer"
+                            <Button fx:id="deleteButton" text="%common.delete"
                                     onAction="#supprimerOuvrier"
                                     styleClass="btn-danger-ghost"/>
-                            <Button text="Vider" onAction="#viderChamps"
+                            <Button text="%common.empty" onAction="#viderChamps"
                                     styleClass="btn-secondary"/>
                         </HBox>
                     </VBox>
@@ -99,46 +97,51 @@ styleClass="root">
                     <VBox spacing="12" styleClass="panel">
 
                         <HBox alignment="CENTER_LEFT" spacing="10">
-                            <Label text="Liste des ouvriers"
+                            <Label text="%ouvriers.section.list"
                                    styleClass="section-title"/>
                             <Region HBox.hgrow="ALWAYS"/>
                             <TextField fx:id="searchField"
-                                       promptText="Rechercher un ouvrier…"
+                                       promptText="%ouvriers.search.quick"
                                        styleClass="form-input"
                                        prefWidth="240"/>
-                            <Label text="Gestion de la main-d'œuvre"
+                            <Label text="%ouvriers.section.list_note"
                                    styleClass="page-subtitle"/>
                         </HBox>
 
                         <HBox spacing="10" alignment="CENTER_LEFT">
                             <TextField fx:id="rechercheField"
-                                       promptText="Rechercher par nom, prénom ou CIN..."
+                                       promptText="%ouvriers.search.multi"
+                                       styleClass="form-input"
                                        HBox.hgrow="ALWAYS"/>
-                            <Button text="Actualiser"
+                            <Button text="%common.refresh"
+                                    styleClass="btn-secondary"
                                     onAction="#afficherOuvriers"/>
                         </HBox>
 
                         <HBox spacing="12" alignment="CENTER_LEFT">
                             <ComboBox fx:id="filtreQualificationCombo"
-                                      promptText="Toutes les qualifications"
+                                      promptText="%ouvriers.filter.qualification"
+                                      styleClass="form-input"
                                       prefWidth="200"/>
 
                             <CheckBox fx:id="disponiblesCheck"
-                                      text="Disponibles seulement"/>
+                                      text="%ouvriers.filter.available"/>
 
                             <TextField fx:id="filterChantierField"
-                                       promptText="ID chantier"
+                                       promptText="%ouvriers.filter.site_id"
+                                       styleClass="form-input"
                                        prefWidth="110"/>
 
                             <TextField fx:id="filterTauxPresenceField"
-                                       promptText="Présence min. (%)"
+                                       promptText="%ouvriers.filter.presence"
+                                       styleClass="form-input"
                                        prefWidth="145"/>
 
-                            <Button text="Appliquer"
+                            <Button text="%common.apply"
                                     onAction="#appliquerFiltres"
                                     styleClass="btn-primary"/>
 
-                            <Button text="Réinitialiser"
+                            <Button text="%common.reset"
                                     onAction="#reinitialiserFiltres"
                                     styleClass="btn-secondary"/>
                         </HBox>
@@ -148,14 +151,14 @@ styleClass="root">
                                    onMouseClicked="#selectionnerOuvrier"
                                    styleClass="data-table">
                             <columns>
-                                <TableColumn fx:id="idColumn" text="ID"/>
-                                <TableColumn fx:id="nomColumn" text="Nom"/>
-                                <TableColumn fx:id="prenomColumn" text="Prénom"/>
-                                <TableColumn fx:id="cinColumn" text="CIN"/>
-                                <TableColumn fx:id="telephoneColumn" text="Téléphone"/>
-                                <TableColumn fx:id="salaireColumn" text="Salaire / jour"/>
-                                <TableColumn fx:id="qualificationColumn" text="Qualification"/>
-                                <TableColumn fx:id="actifColumn" text="Actif"/>
+                                <TableColumn fx:id="idColumn" text="%ouvriers.col.id"/>
+                                <TableColumn fx:id="nomColumn" text="%ouvriers.col.lastname"/>
+                                <TableColumn fx:id="prenomColumn" text="%ouvriers.col.firstname"/>
+                                <TableColumn fx:id="cinColumn" text="%ouvriers.col.cin"/>
+                                <TableColumn fx:id="telephoneColumn" text="%ouvriers.col.phone"/>
+                                <TableColumn fx:id="salaireColumn" text="%ouvriers.col.salary"/>
+                                <TableColumn fx:id="qualificationColumn" text="%ouvriers.col.qualification"/>
+                                <TableColumn fx:id="actifColumn" text="%ouvriers.col.active"/>
                             </columns>
                         </TableView>
 

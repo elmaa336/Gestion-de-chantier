@@ -46,6 +46,12 @@ public final class SqlExceptionHandler {
                     exception);
         }
 
+        if (exception instanceof java.sql.SQLTimeoutException) {
+            return new DatabaseException(
+                    "La base de données met trop de temps à répondre. Veuillez réessayer.",
+                    exception);
+        }
+
         return switch (errorCode) {
             case 1062 -> new DatabaseException(
                     "Cet enregistrement existe déjà (email ou identifiant en double).",
