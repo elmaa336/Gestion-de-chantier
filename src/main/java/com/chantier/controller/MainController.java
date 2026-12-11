@@ -808,6 +808,7 @@ public class MainController {
             case "statistics" -> showStatistics();
             case "materiaux" -> showStockEtMateriel();
             case "depenses" -> showDepenses();
+            case "budget" -> showBudget();
             case "rapports" -> showRapports();
             default -> showPlaceholder(route);
         }
@@ -850,7 +851,9 @@ public class MainController {
     private void showDepenses() {
         loadModuleView("/com/chantier/view/fxml/DepenseView.fxml", "common.error", "nav.error.open_depenses");
     }
-
+    private void showBudget() {
+        loadModuleView("/com/chantier/view/fxml/BudgetView.fxml", "common.error", "budget.title");
+    }
     private void showChantiers() {
         loadModuleView("/com/chantier/view/fxml/ChantierView.fxml", "common.error", "nav.error.open_chantiers");
     }

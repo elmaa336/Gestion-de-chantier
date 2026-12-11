@@ -76,7 +76,10 @@
                     styleClass="nav-item" userData="depenses" accessibleText="%nav.depenses">
                 <graphic><SVGPath styleClass="nav-icon" content="M5 3h14v18l-7-4-7 4zM9 8h6M9 12h6M9 16h3" scaleX="0.78" scaleY="0.78"/></graphic>
             </Button>
-            <Button text="%nav.rapports" onAction="#handleNavigation" maxWidth="Infinity"
+            <Button text="%budget.title" onAction="#handleNavigation" maxWidth="Infinity"
+                    styleClass="nav-item" userData="budget" accessibleText="%budget.title">
+                <graphic><SVGPath styleClass="nav-icon" content="M4 19V5M4 19h17M8 15v-4M13 15V7M18 15V4" scaleX="0.78" scaleY="0.78"/></graphic>
+            </Button>            <Button text="%nav.rapports" onAction="#handleNavigation" maxWidth="Infinity"
                     styleClass="nav-item" userData="rapports" accessibleText="%nav.rapports">
                 <graphic><SVGPath styleClass="nav-icon" content="M4 19V5M4 19h17M8 15v-4M13 15V7M18 15V4" scaleX="0.78" scaleY="0.78"/></graphic>
             </Button>
