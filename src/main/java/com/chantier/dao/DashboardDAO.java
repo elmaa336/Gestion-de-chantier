@@ -21,26 +21,46 @@ import java.util.Map;
 /** Read-only dashboard aggregates and attendance actions. */
 public class DashboardDAO {
 
+    private static final String SQL_LOW_STOCK =
+            "SELECT COUNT(*) FROM materiau WHERE seuil_minimum > 0 AND quantite_stock <= seuil_minimum";
+
+    /**
+     * Charge tout l'instantané du tableau de bord sur une seule connexion poolée
+     * (au lieu de 8 connexions distinctes).
+     */
     public DashboardSnapshot charger() throws DatabaseException {
         return SqlExceptionHandler.call(() -> {
-        List<ProjectSummary> projects = chargerChantiers();
-        long activeProjects = compterChantiersActifs();
-        int assignedWorkers = compterOuvriersAffectes();
-        int presentWorkers = compterOuvriersPresents();
-        BigDecimal budget = lireMontant("SELECT COALESCE(SUM(budget_previsionnel), 0) FROM chantier");
-        BigDecimal spent = lireMontant("SELECT COALESCE(SUM(montant), 0) FROM depense");
-        long lowStock = lireNombre("SELECT COUNT(*) FROM materiau WHERE seuil_minimum > 0 AND quantite_stock <= seuil_minimum");
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                List<ProjectSummary> projects = chargerChantiers(connection);
+                long activeProjects = compterChantiersActifs(connection);
+                int assignedWorkers = compterOuvriersAffectes(connection);
+                int presentWorkers = compterOuvriersPresents(connection);
+                BigDecimal budget = lireMontant(connection,
+                        "SELECT COALESCE(SUM(budget_previsionnel), 0) FROM chantier");
+                BigDecimal spent = lireMontant(connection,
+                        "SELECT COALESCE(SUM(montant), 0) FROM depense");
+                long lowStock = lireNombre(connection, SQL_LOW_STOCK);
 
-        return new DashboardSnapshot(
-                projects,
-                activeProjects,
-                assignedWorkers,
-                presentWorkers,
-                budget,
-                spent,
-                lowStock,
-                chargerDepensesParCategorie()
-        );
+                return new DashboardSnapshot(
+                        projects,
+                        activeProjects,
+                        assignedWorkers,
+                        presentWorkers,
+                        budget,
+                        spent,
+                        lowStock,
+                        chargerDepensesParCategorie(connection)
+                );
+            }
+        });
+    }
+
+    /** Compte rapidement les matériaux sous leur seuil minimum (une seule requête légère). */
+    public long compterMateriauxCritiques() throws DatabaseException {
+        return SqlExceptionHandler.call(() -> {
+            try (Connection connection = DatabaseConnection.getInstance().getConnection()) {
+                return lireNombre(connection, SQL_LOW_STOCK);
+            }
         });
     }
 
@@ -55,34 +75,34 @@ public class DashboardDAO {
      */
     public List<AvancementParChantier> listerAvancementParChantierActif() throws DatabaseException {
         return SqlExceptionHandler.call(() -> {
-        String sql = """
-                SELECT c.id_chantier, c.nom,
-                       COALESCE(ROUND(AVG(ph.avancement_phase)), 0) AS avancement
-                FROM chantier c
-                LEFT JOIN (
-                    SELECT p.id_chantier, p.id_phase,
-                           COALESCE(AVG(t.avancement), 0) AS avancement_phase
-                    FROM phase p
-                    LEFT JOIN tache t ON t.id_phase = p.id_phase
-                    GROUP BY p.id_chantier, p.id_phase
-                ) ph ON ph.id_chantier = c.id_chantier
-                WHERE LOWER(TRIM(c.etat)) = 'en cours'
-                GROUP BY c.id_chantier, c.nom
-                ORDER BY c.nom
-                """;
+            String sql = """
+                    SELECT c.id_chantier, c.nom,
+                           COALESCE(ROUND(AVG(ph.avancement_phase)), 0) AS avancement
+                    FROM chantier c
+                    LEFT JOIN (
+                        SELECT p.id_chantier, p.id_phase,
+                               COALESCE(AVG(t.avancement), 0) AS avancement_phase
+                        FROM phase p
+                        LEFT JOIN tache t ON t.id_phase = p.id_phase
+                        GROUP BY p.id_chantier, p.id_phase
+                    ) ph ON ph.id_chantier = c.id_chantier
+                    WHERE LOWER(TRIM(c.etat)) = 'en cours'
+                    GROUP BY c.id_chantier, c.nom
+                    ORDER BY c.nom
+                    """;
 
-        List<AvancementParChantier> resultats = new ArrayList<>();
-        try (Connection connection = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet rs = statement.executeQuery()) {
-            while (rs.next()) {
-                resultats.add(new AvancementParChantier(
-                        rs.getInt("id_chantier"),
-                        rs.getString("nom"),
-                        rs.getInt("avancement")));
+            List<AvancementParChantier> resultats = new ArrayList<>();
+            try (Connection connection = DatabaseConnection.getInstance().getConnection();
+                 PreparedStatement statement = connection.prepareStatement(sql);
+                 ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    resultats.add(new AvancementParChantier(
+                            rs.getInt("id_chantier"),
+                            rs.getString("nom"),
+                            rs.getInt("avancement")));
+                }
             }
-        }
-        return resultats;
+            return resultats;
         });
     }
 
@@ -98,97 +118,97 @@ public class DashboardDAO {
      */
     public Map<String, Long> compterTachesParStatut() throws DatabaseException {
         return SqlExceptionHandler.call(() -> {
-        String sql = """
-                SELECT CASE
-                           WHEN t.avancement >= 100 THEN 'Terminée'
-                           WHEN t.date_fin_prevue IS NOT NULL
-                                AND t.date_fin_prevue < CURRENT_DATE THEN 'En retard'
-                           ELSE COALESCE(NULLIF(TRIM(t.statut), ''), 'A faire')
-                       END AS statut_effectif,
-                       COUNT(*) AS nb_taches
-                FROM tache t
-                GROUP BY statut_effectif
-                """;
+            String sql = """
+                    SELECT CASE
+                               WHEN t.avancement >= 100 THEN 'Terminée'
+                               WHEN t.date_fin_prevue IS NOT NULL
+                                    AND t.date_fin_prevue < CURRENT_DATE THEN 'En retard'
+                               ELSE COALESCE(NULLIF(TRIM(t.statut), ''), 'A faire')
+                           END AS statut_effectif,
+                           COUNT(*) AS nb_taches
+                    FROM tache t
+                    GROUP BY statut_effectif
+                    """;
 
-        Map<String, Long> comptes = new HashMap<>();
-        try (Connection connection = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet rs = statement.executeQuery()) {
-            while (rs.next()) {
-                comptes.put(rs.getString("statut_effectif"), rs.getLong("nb_taches"));
+            Map<String, Long> comptes = new HashMap<>();
+            try (Connection connection = DatabaseConnection.getInstance().getConnection();
+                 PreparedStatement statement = connection.prepareStatement(sql);
+                 ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    comptes.put(rs.getString("statut_effectif"), rs.getLong("nb_taches"));
+                }
             }
-        }
-        return comptes;
+            return comptes;
         });
     }
 
     public List<Ouvrier> listerOuvriersAffectes(int idChantier) throws DatabaseException {
         return SqlExceptionHandler.call(() -> {
-        String sql = """
-                SELECT DISTINCT o.id_ouvrier, o.nom, o.prenom, o.cin, o.telephone,
-                       o.salaire_jour, o.id_qualification, o.actif
-                FROM affectation a
-                JOIN ouvrier o ON o.id_ouvrier = a.id_ouvrier
-                WHERE a.id_chantier = ?
-                  AND a.date_debut <= CURRENT_DATE
-                  AND (a.date_fin IS NULL OR a.date_fin >= CURRENT_DATE)
-                  AND o.actif = 1
-                ORDER BY o.nom, o.prenom
-                """;
-        List<Ouvrier> workers = new ArrayList<>();
-        try (Connection connection = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, idChantier);
-            try (ResultSet rs = statement.executeQuery()) {
-                while (rs.next()) {
-                    workers.add(new Ouvrier(
-                            rs.getInt("id_ouvrier"), rs.getString("nom"), rs.getString("prenom"),
-                            rs.getString("cin"), rs.getString("telephone"), rs.getDouble("salaire_jour"),
-                            rs.getInt("id_qualification"), rs.getBoolean("actif")
-                    ));
+            String sql = """
+                    SELECT DISTINCT o.id_ouvrier, o.nom, o.prenom, o.cin, o.telephone,
+                           o.salaire_jour, o.id_qualification, o.actif
+                    FROM affectation a
+                    JOIN ouvrier o ON o.id_ouvrier = a.id_ouvrier
+                    WHERE a.id_chantier = ?
+                      AND a.date_debut <= CURRENT_DATE
+                      AND (a.date_fin IS NULL OR a.date_fin >= CURRENT_DATE)
+                      AND o.actif = 1
+                    ORDER BY o.nom, o.prenom
+                    """;
+            List<Ouvrier> workers = new ArrayList<>();
+            try (Connection connection = DatabaseConnection.getInstance().getConnection();
+                 PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setInt(1, idChantier);
+                try (ResultSet rs = statement.executeQuery()) {
+                    while (rs.next()) {
+                        workers.add(new Ouvrier(
+                                rs.getInt("id_ouvrier"), rs.getString("nom"), rs.getString("prenom"),
+                                rs.getString("cin"), rs.getString("telephone"), rs.getDouble("salaire_jour"),
+                                rs.getInt("id_qualification"), rs.getBoolean("actif")
+                        ));
+                    }
                 }
             }
-        }
-        return workers;
+            return workers;
         });
     }
 
     public void enregistrerPointage(int idOuvrier, int idChantier, int idUtilisateur,
                                     String statut, BigDecimal heures) throws DatabaseException {
         SqlExceptionHandler.run(() -> {
-        String updateSql = """
-                UPDATE pointage
-                SET statut = ?, heures = ?, id_user = ?
-                WHERE id_ouvrier = ? AND id_chantier = ? AND date_pointage = CURRENT_DATE
-                """;
-        try (Connection connection = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement update = connection.prepareStatement(updateSql)) {
-            update.setString(1, statut);
-            update.setBigDecimal(2, heures);
-            update.setInt(3, idUtilisateur);
-            update.setInt(4, idOuvrier);
-            update.setInt(5, idChantier);
-            if (update.executeUpdate() > 0) {
-                return;
-            }
-
-            String insertSql = """
-                    INSERT INTO pointage (id_ouvrier, id_chantier, id_user, date_pointage, statut, heures)
-                    VALUES (?, ?, ?, CURRENT_DATE, ?, ?)
+            String updateSql = """
+                    UPDATE pointage
+                    SET statut = ?, heures = ?, id_user = ?
+                    WHERE id_ouvrier = ? AND id_chantier = ? AND date_pointage = CURRENT_DATE
                     """;
-            try (PreparedStatement insert = connection.prepareStatement(insertSql)) {
-                insert.setInt(1, idOuvrier);
-                insert.setInt(2, idChantier);
-                insert.setInt(3, idUtilisateur);
-                insert.setString(4, statut);
-                insert.setBigDecimal(5, heures);
-                insert.executeUpdate();
+            try (Connection connection = DatabaseConnection.getInstance().getConnection();
+                 PreparedStatement update = connection.prepareStatement(updateSql)) {
+                update.setString(1, statut);
+                update.setBigDecimal(2, heures);
+                update.setInt(3, idUtilisateur);
+                update.setInt(4, idOuvrier);
+                update.setInt(5, idChantier);
+                if (update.executeUpdate() > 0) {
+                    return;
+                }
+
+                String insertSql = """
+                        INSERT INTO pointage (id_ouvrier, id_chantier, id_user, date_pointage, statut, heures)
+                        VALUES (?, ?, ?, CURRENT_DATE, ?, ?)
+                        """;
+                try (PreparedStatement insert = connection.prepareStatement(insertSql)) {
+                    insert.setInt(1, idOuvrier);
+                    insert.setInt(2, idChantier);
+                    insert.setInt(3, idUtilisateur);
+                    insert.setString(4, statut);
+                    insert.setBigDecimal(5, heures);
+                    insert.executeUpdate();
+                }
             }
-        }
         });
     }
 
-    private List<ProjectSummary> chargerChantiers() throws SQLException {
+    private List<ProjectSummary> chargerChantiers(Connection connection) throws SQLException {
         String sql = """
                 SELECT c.id_chantier, c.nom, c.client, c.adresse, c.budget_previsionnel,
                        c.etat, c.date_debut, c.date_fin_prevue, c.id_chef, c.id_conducteur,
@@ -218,8 +238,7 @@ public class DashboardDAO {
                          c.id_chantier DESC
                 """;
         List<ProjectSummary> projects = new ArrayList<>();
-        try (Connection connection = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
+        try (PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet rs = statement.executeQuery()) {
             while (rs.next()) {
                 Date start = rs.getDate("date_debut");
@@ -228,9 +247,10 @@ public class DashboardDAO {
                 Integer idChef = rs.wasNull() ? null : chef;
                 int conducteur = rs.getInt("id_conducteur");
                 Integer idConducteur = rs.wasNull() ? null : conducteur;
+                BigDecimal budget = rs.getBigDecimal("budget_previsionnel");
                 Chantier chantier = new Chantier(
                         rs.getInt("id_chantier"), rs.getString("nom"), rs.getString("client"),
-                        rs.getString("adresse"), rs.getBigDecimal("budget_previsionnel"),
+                        rs.getString("adresse"), budget == null ? BigDecimal.ZERO : budget,
                         rs.getString("etat"), start == null ? null : start.toLocalDate(),
                         finish == null ? null : finish.toLocalDate(), idChef, idConducteur
                 );
@@ -241,12 +261,12 @@ public class DashboardDAO {
         return projects;
     }
 
-    private long compterChantiersActifs() throws SQLException {
-        return lireNombre("SELECT COUNT(*) FROM chantier WHERE LOWER(TRIM(etat)) = 'en cours'");
+    private long compterChantiersActifs(Connection connection) throws SQLException {
+        return lireNombre(connection, "SELECT COUNT(*) FROM chantier WHERE LOWER(TRIM(etat)) = 'en cours'");
     }
 
-    private int compterOuvriersAffectes() throws SQLException {
-        return (int) lireNombre("""
+    private int compterOuvriersAffectes(Connection connection) throws SQLException {
+        return (int) lireNombre(connection, """
                 SELECT COUNT(DISTINCT a.id_ouvrier)
                 FROM affectation a
                 JOIN chantier c ON c.id_chantier = a.id_chantier
@@ -258,8 +278,8 @@ public class DashboardDAO {
                 """);
     }
 
-    private int compterOuvriersPresents() throws SQLException {
-        return (int) lireNombre("""
+    private int compterOuvriersPresents(Connection connection) throws SQLException {
+        return (int) lireNombre(connection, """
                 SELECT COUNT(DISTINCT p.id_ouvrier)
                 FROM pointage p
                 JOIN chantier c ON c.id_chantier = p.id_chantier
@@ -269,23 +289,25 @@ public class DashboardDAO {
                 """);
     }
 
-    private BigDecimal lireMontant(String sql) throws SQLException {
-        try (Connection connection = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
+    private BigDecimal lireMontant(Connection connection, String sql) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet rs = statement.executeQuery()) {
-            return rs.next() ? rs.getBigDecimal(1) : BigDecimal.ZERO;
+            if (!rs.next()) {
+                return BigDecimal.ZERO;
+            }
+            BigDecimal amount = rs.getBigDecimal(1);
+            return amount == null ? BigDecimal.ZERO : amount;
         }
     }
 
-    private long lireNombre(String sql) throws SQLException {
-        try (Connection connection = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
+    private long lireNombre(Connection connection, String sql) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet rs = statement.executeQuery()) {
             return rs.next() ? rs.getLong(1) : 0;
         }
     }
 
-    private List<ExpenseCategory> chargerDepensesParCategorie() throws SQLException {
+    private List<ExpenseCategory> chargerDepensesParCategorie(Connection connection) throws SQLException {
         String sql = """
                 SELECT c.libelle, COALESCE(SUM(d.montant), 0) AS total
                 FROM categorie_depense c
@@ -295,11 +317,13 @@ public class DashboardDAO {
                 ORDER BY total DESC
                 """;
         List<ExpenseCategory> categories = new ArrayList<>();
-        try (Connection connection = DatabaseConnection.getInstance().getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
+        try (PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet rs = statement.executeQuery()) {
             while (rs.next()) {
-                categories.add(new ExpenseCategory(rs.getString("libelle"), rs.getBigDecimal("total")));
+                BigDecimal total = rs.getBigDecimal("total");
+                categories.add(new ExpenseCategory(
+                        rs.getString("libelle"),
+                        total == null ? BigDecimal.ZERO : total));
             }
         }
         return categories;

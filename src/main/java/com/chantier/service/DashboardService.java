@@ -39,6 +39,10 @@ public class DashboardService {
                 expenses);
     }
 
+    public long compterMateriauxCritiques() throws DatabaseException {
+        return dashboardDAO.compterMateriauxCritiques();
+    }
+
     public List<Ouvrier> listerOuvriersAffectes(int idChantier) throws DatabaseException {
         requirePositive(idChantier, "L'identifiant du chantier doit être positif.");
         return dashboardDAO.listerOuvriersAffectes(idChantier);
@@ -57,6 +61,8 @@ public class DashboardService {
             throw new IllegalArgumentException("Le nombre d'heures doit être compris entre 0 et 24.");
         }
         dashboardDAO.enregistrerPointage(idOuvrier, idChantier, idUtilisateur, statut, heures);
+        com.chantier.util.BusEvenementsDonnees.getInstance()
+                .notifier(com.chantier.util.BusEvenementsDonnees.TypeEvenement.POINTAGE);
     }
 
     private void requirePositive(int value, String message) {

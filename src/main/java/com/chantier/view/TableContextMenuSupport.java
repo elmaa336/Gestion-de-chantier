@@ -1,22 +1,25 @@
 package com.chantier.view;
 
-import javafx.scene.control.ContextMenu;
-import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.Dialog;
-import javafx.scene.control.MenuItem;
-import javafx.scene.control.TableRow;
-import javafx.scene.control.TableView;
-import javafx.scene.Node;
-import javafx.scene.control.Label;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyEvent;
+import com.chantier.util.AppPreferences;
+import com.chantier.util.I18n;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.collections.transformation.SortedList;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.TableRow;
+import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 
-import java.net.URL;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -28,19 +31,14 @@ public final class TableContextMenuSupport {
 
     public static void styleDialog(Dialog<?> dialog) {
         Objects.requireNonNull(dialog, "dialog");
-        URL stylesheet = Objects.requireNonNull(
-                TableContextMenuSupport.class.getResource("/css/style.css"),
-                "Missing shared stylesheet: /css/style.css"
-        );
-        String stylesheetUrl = stylesheet.toExternalForm();
-        if (!dialog.getDialogPane().getStylesheets().contains(stylesheetUrl)) {
-            dialog.getDialogPane().getStylesheets().add(stylesheetUrl);
-        }
+        AppPreferences.applyTo(dialog);
         dialog.getDialogPane().getStyleClass().add("workspace-dialog");
         for (ButtonType type : dialog.getDialogPane().getButtonTypes()) {
             Node button = dialog.getDialogPane().lookupButton(type);
             if (button instanceof Button control) {
-                control.getStyleClass().add(type == ButtonType.OK ? "btn-primary" : "btn-secondary");
+                control.getStyleClass().add(
+                        type == ButtonType.OK || type.getButtonData() == ButtonBar.ButtonData.OK_DONE
+                                ? "btn-primary" : "btn-secondary");
             }
         }
     }
@@ -77,16 +75,16 @@ public final class TableContextMenuSupport {
         }
 
         if (table.getPlaceholder() == null) {
-            Label empty = new Label("Aucune donnée disponible pour le moment.");
+            Label empty = new Label(I18n.get("common.table.empty"));
             empty.getStyleClass().add("table-empty-state");
             table.setPlaceholder(empty);
         }
 
         table.setRowFactory(ignored -> {
             TableRow<T> row = new TableRow<>();
-            MenuItem detailsItem = new MenuItem("Voir détails");
-            MenuItem editItem = new MenuItem("Modifier");
-            MenuItem deleteItem = new MenuItem("Supprimer");
+            MenuItem detailsItem = new MenuItem(I18n.get("common.view_details"));
+            MenuItem editItem = new MenuItem(I18n.get("common.edit"));
+            MenuItem deleteItem = new MenuItem(I18n.get("common.delete"));
             ContextMenu menu = new ContextMenu(detailsItem, editItem, deleteItem);
             MenuItem additionalItem = null;
             if (additionalAction != null) {
@@ -96,6 +94,7 @@ public final class TableContextMenuSupport {
             menu.getStyleClass().add("table-context-menu");
             MenuItem extraItem = additionalItem;
             Runnable updateMenuState = () -> {
+                AppPreferences.applyTo(menu);
                 boolean available = !row.isEmpty() && row.getItem() != null;
                 detailsItem.setDisable(!available);
                 editItem.setDisable(!available || !canEdit.getAsBoolean());
@@ -117,8 +116,7 @@ public final class TableContextMenuSupport {
                 }
             });
             if (additionalAction != null) {
-                additionalItem.setOnAction(event ->
-                        applyToSelection(table, additionalAction));
+                additionalItem.setOnAction(event -> applyToSelection(table, additionalAction));
             }
 
             row.emptyProperty().addListener((observable, wasEmpty, isEmpty) ->
@@ -172,9 +170,9 @@ public final class TableContextMenuSupport {
         sorted.comparatorProperty().bind(table.comparatorProperty());
         table.setItems(sorted);
         search.textProperty().addListener((observable, oldValue, newValue) -> {
-            String query = newValue == null ? "" : newValue.trim().toLowerCase(java.util.Locale.ROOT);
+            String query = newValue == null ? "" : newValue.trim().toLowerCase(Locale.ROOT);
             filtered.setPredicate(item -> query.isEmpty() || String.valueOf(searchableText.apply(item))
-                    .toLowerCase(java.util.Locale.ROOT).contains(query));
+                    .toLowerCase(Locale.ROOT).contains(query));
         });
     }
 

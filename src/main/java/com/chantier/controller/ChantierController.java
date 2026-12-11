@@ -8,33 +8,34 @@ import com.chantier.service.PhaseService;
 import com.chantier.service.TacheService;
 import com.chantier.util.BusEvenementsDonnees;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.I18n;
 import com.chantier.util.UserSession;
 import com.chantier.view.TableContextMenuSupport;
 import com.chantier.view.ToastNotification;
 import com.chantier.view.dialogs.DialogueConfirmationSuppression;
 import com.chantier.view.dialogs.DialogueFicheChantier;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
+import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableCell;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
-import javafx.scene.layout.HBox;
-import javafx.geometry.Pos;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -47,7 +48,6 @@ public class ChantierController {
     @FXML private Label totalCountLabel;
     @FXML private TextField searchField;
     @FXML private ComboBox<String> etatFilterBox;
-    // Itération 3 (évolution 2) : filtres multicritères additionnels.
     @FXML private DatePicker dateDebutFiltrePicker;
     @FXML private DatePicker dateFinFiltrePicker;
     @FXML private Spinner<Integer> avancementMinSpinner;
@@ -66,6 +66,7 @@ public class ChantierController {
     @FXML private TableColumn<Chantier, Integer> avancementCol;
 
     @FXML private Label formModeLabel;
+    @FXML private Label budgetLabel;
     @FXML private TextField nomField;
     @FXML private TextField clientField;
     @FXML private TextField adresseField;
@@ -89,9 +90,16 @@ public class ChantierController {
 
     @FXML
     private void initialize() {
+        budgetCol.setText(I18n.format("chantiers.col.budget", I18n.currencyUnit()));
+        if (budgetLabel != null) {
+            budgetLabel.setText(I18n.format("chantiers.form.budget", I18n.currencyUnit()));
+        }
+
+        I18n.configureStatusCombo(etatBox);
         etatBox.setItems(FXCollections.observableArrayList("En cours", "Planifié", "Suspendu", "Terminé", "Annulé"));
         etatBox.setValue("En cours");
 
+        I18n.configureStatusCombo(etatFilterBox);
         etatFilterBox.setItems(FXCollections.observableArrayList("Tous", "En cours", "Planifié", "Suspendu", "Terminé", "Annulé"));
         etatFilterBox.setValue("Tous");
 
@@ -104,11 +112,9 @@ public class ChantierController {
         boolean admin = UserSession.getInstance().isAdmin();
         deleteButton.setVisible(admin);
         deleteButton.setManaged(admin);
-        // Itération 3 : convertisseur commun aux pickers de filtre.
         dateDebutFiltrePicker.setConverter(dateConverter);
         dateFinFiltrePicker.setConverter(dateConverter);
 
-        // Itération 3 : spinners de seuil d'avancement (0 à 100 %, neutre par défaut).
         avancementMinSpinner.setValueFactory(
                 new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 0, 5));
         avancementMinSpinner.setEditable(true);
@@ -117,8 +123,6 @@ public class ChantierController {
                 new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 100, 5));
         avancementMaxSpinner.setEditable(true);
         avancementMaxSpinner.valueProperty().addListener((obs, o, n) -> applyFilter());
-        // Unité « % » : définie en code car la syntaxe FXML interprète toute
-        // valeur d'attribut préfixée par % comme une clé de ressource.
         uniteAvancementLabel.setText("%");
         dateDebutFiltrePicker.valueProperty().addListener((obs, o, n) -> applyFilter());
         dateFinFiltrePicker.valueProperty().addListener((obs, o, n) -> applyFilter());
@@ -136,7 +140,7 @@ public class ChantierController {
         if (selection == null) {
             afficherAlerte(
                     Alert.AlertType.INFORMATION,
-                    "Sélectionnez d'abord un chantier dans la liste."
+                    I18n.get("chantiers.alert.select_first")
             );
             return;
         }
@@ -151,9 +155,9 @@ public class ChantierController {
             exception.printStackTrace();
             afficherAlerte(
                     Alert.AlertType.ERROR,
-                    "Impossible d'ouvrir les phases et tâches : "
-                            + Optional.ofNullable(exception.getMessage())
-                                    .orElse(exception.getClass().getSimpleName())
+                    I18n.format("chantiers.alert.open_phases_error",
+                            Optional.ofNullable(exception.getMessage())
+                                    .orElse(exception.getClass().getSimpleName()))
             );
         }
     }
@@ -164,10 +168,12 @@ public class ChantierController {
             return;
         }
         Alert alert = new Alert(type, message);
-        alert.setTitle(type == Alert.AlertType.ERROR ? "Erreur" : "Phases et tâches");
+        alert.setTitle(type == Alert.AlertType.ERROR
+                ? I18n.get("common.error")
+                : I18n.get("chantiers.phases_btn"));
         alert.setHeaderText(type == Alert.AlertType.ERROR
-                ? "Ouverture des phases impossible"
-                : "Aucun chantier sélectionné");
+                ? I18n.get("chantiers.alert.open_phases_header")
+                : I18n.get("chantiers.alert.no_selection"));
         if (chantierTable.getScene() != null) {
             alert.initOwner(chantierTable.getScene().getWindow());
         }
@@ -176,7 +182,7 @@ public class ChantierController {
     }
 
     private void setupTable() {
-        chantierTable.setPlaceholder(new Label("Aucun chantier enregistré."));
+        chantierTable.setPlaceholder(new Label(I18n.get("chantiers.empty")));
         chantierTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         chantierTable.setFixedCellSize(40);
 
@@ -193,10 +199,10 @@ public class ChantierController {
                         : "0.00"
         ));
         dateDebutCol.setCellValueFactory(c -> new ReadOnlyStringWrapper(
-                c.getValue().getDateDebut() != null ? c.getValue().getDateDebut().format(DATE_FMT) : "—"
+                I18n.formatDate(c.getValue().getDateDebut())
         ));
         dateFinCol.setCellValueFactory(c -> new ReadOnlyStringWrapper(
-                c.getValue().getDateFinPrevue() != null ? c.getValue().getDateFinPrevue().format(DATE_FMT) : "—"
+                I18n.formatDate(c.getValue().getDateFinPrevue())
         ));
         etatCol.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().getEtat()));
 
@@ -225,7 +231,7 @@ public class ChantierController {
                 if (empty || etat == null) {
                     setGraphic(null);
                 } else {
-                    pill.setText(etat);
+                    pill.setText(I18n.translateStatus(etat));
                     pill.getStyleClass().setAll(
                             "status-pill",
                             ("En cours".equals(etat) || "Terminé".equals(etat)) ? "status-active" : "status-inactive"
@@ -261,15 +267,10 @@ public class ChantierController {
         );
     }
 
-    /** Ouvre la fiche détaillée en lecture seule du chantier (action « Consulter la fiche »). */
     private void afficherFicheChantier(Chantier chantier) {
         DialogueFicheChantier.afficher(chantier);
     }
 
-    /**
-     * Recalcule le filtre combiné à partir de tous les contrôles disponibles.
-     * La logique de prédicats est déléguée à {@link FiltresMetier} (testable).
-     */
     private void applyFilter() {
         CriteresFiltrageChantier criteres = new CriteresFiltrageChantier(
                 searchField.getText(),
@@ -283,7 +284,6 @@ public class ChantierController {
         mettreAJourCompteur();
     }
 
-    /** Remet tous les contrôles de filtre à leur état neutre. */
     @FXML
     private void handleResetFiltres() {
         searchField.clear();
@@ -294,15 +294,17 @@ public class ChantierController {
         avancementMaxSpinner.getValueFactory().setValue(100);
     }
 
-    /** Affiche « X sur Y chantiers » et signale visuellement un filtre actif. */
     private void mettreAJourCompteur() {
         int affiches = filteredChantiers.size();
         int total = chantiers.size();
         if (affiches == total) {
-            totalCountLabel.setText(affiches + (affiches == 1 ? " chantier" : " chantiers"));
+            totalCountLabel.setText(I18n.format(
+                    affiches == 1 ? "chantiers.count.one" : "chantiers.count.many",
+                    affiches));
         } else {
-            totalCountLabel.setText(affiches + " sur " + total
-                    + (total == 1 ? " chantier" : " chantiers"));
+            totalCountLabel.setText(I18n.format(
+                    total == 1 ? "chantiers.count.filtered_one" : "chantiers.count.filtered_many",
+                    affiches, total));
         }
     }
 
@@ -311,7 +313,7 @@ public class ChantierController {
             chantiers.setAll(chantierService.listerTous());
             applyFilter();
         } catch (DatabaseException e) {
-            setFeedback("Erreur chargement chantiers : " + e.getMessage(), false);
+            setFeedback(I18n.format("chantiers.error.load", e.getMessage()), false);
         }
     }
 
@@ -326,13 +328,13 @@ public class ChantierController {
             try {
                 budget = new BigDecimal(budgetField.getText().trim().replace(",", "."));
                 if (budget.compareTo(BigDecimal.ZERO) < 0) {
-                    setFeedback("Le budget ne peut pas être négatif.", false);
+                    setFeedback(I18n.get("chantiers.error.budget_negative"), false);
                     markInvalid(budgetField);
                     budgetField.requestFocus();
                     return;
                 }
             } catch (NumberFormatException e) {
-                setFeedback("Budget invalide (ex : 150000.00).", false);
+                setFeedback(I18n.get("chantiers.error.budget_invalid"), false);
                 markInvalid(budgetField);
                 budgetField.requestFocus();
                 return;
@@ -342,7 +344,7 @@ public class ChantierController {
         LocalDate debut = dateDebutPicker.getValue();
         LocalDate fin = dateFinPicker.getValue();
         if (debut != null && fin != null && fin.isBefore(debut)) {
-            setFeedback("La date de fin prévue doit être après la date de début.", false);
+            setFeedback(I18n.get("chantiers.error.dates"), false);
             markInvalid(dateFinPicker);
             dateFinPicker.requestFocus();
             return;
@@ -366,42 +368,40 @@ public class ChantierController {
                 chantierService.ajouter(chantier);
                 refreshChantiers();
                 handleClearForm();
-                setFeedback("Chantier ajouté avec succès.", true);
-                // Itération 3 : notifie le bus pour le rafraîchissement temps réel du tableau de bord.
+                setFeedback(I18n.get("chantiers.feedback.created"), true);
                 BusEvenementsDonnees.getInstance().notifier(BusEvenementsDonnees.TypeEvenement.CHANTIER);
             } else {
                 chantier.setIdChantier(selectedChantier.getIdChantier());
                 if (chantierService.modifier(chantier)) {
                     refreshChantiers();
                     handleClearForm();
-                    setFeedback("Chantier modifié avec succès.", true);
+                    setFeedback(I18n.get("chantiers.feedback.updated"), true);
                     BusEvenementsDonnees.getInstance().notifier(BusEvenementsDonnees.TypeEvenement.CHANTIER);
                 } else {
-                    setFeedback("Aucune modification effectuée.", false);
+                    setFeedback(I18n.get("chantiers.feedback.none_updated"), false);
                 }
             }
         } catch (DatabaseException | IllegalArgumentException e) {
-            setFeedback("Erreur base de données : " + e.getMessage(), false);
+            setFeedback(I18n.format("chantiers.error.db", e.getMessage()), false);
         }
     }
 
     @FXML
     private void handleDelete() {
         if (!UserSession.getInstance().isAdmin()) {
-            setFeedback("La suppression des chantiers est réservée aux administrateurs.", false);
+            setFeedback(I18n.get("chantiers.error.delete_admin"), false);
             return;
         }
         if (selectedChantier == null) {
-            setFeedback("Sélectionnez un chantier à supprimer.", false);
+            setFeedback(I18n.get("chantiers.error.delete_none"), false);
             return;
         }
         supprimerChantier(selectedChantier);
     }
 
-    /** Supprime le chantier fourni après confirmation structurée (clic droit inclus). */
     private void supprimerChantier(Chantier cible) {
         if (cible == null) {
-            setFeedback("Sélectionnez un chantier à supprimer.", false);
+            setFeedback(I18n.get("chantiers.error.delete_none"), false);
             return;
         }
 
@@ -411,7 +411,7 @@ public class ChantierController {
             phases = phaseService.compterParChantier(cible.getIdChantier());
             taches = tacheService.compterParChantier(cible.getIdChantier());
         } catch (DatabaseException e) {
-            setFeedback("Impossible de vérifier les éléments liés : " + e.getMessage(), false);
+            setFeedback(I18n.format("chantiers.error.check_linked", e.getMessage()), false);
             return;
         }
 
@@ -428,21 +428,20 @@ public class ChantierController {
                 }
                 refreshChantiers();
                 handleClearForm();
-                setFeedback("Chantier supprimé.", true);
-                // Itération 3 : la suppression en cascade modifie aussi les statistiques.
+                setFeedback(I18n.get("chantiers.feedback.deleted"), true);
                 BusEvenementsDonnees.getInstance().notifier(BusEvenementsDonnees.TypeEvenement.CHANTIER);
             } else {
-                setFeedback("Suppression impossible.", false);
+                setFeedback(I18n.get("chantiers.error.delete_impossible"), false);
             }
         } catch (DatabaseException | IllegalArgumentException | SecurityException e) {
-            setFeedback("Erreur suppression : " + e.getMessage(), false);
+            setFeedback(I18n.format("chantiers.error.delete", e.getMessage()), false);
         }
     }
 
     private boolean validateForm() {
         clearInvalidFields();
         if (nomField.getText() == null || nomField.getText().isBlank()) {
-            validationError(nomField, "Le nom du chantier est obligatoire.");
+            validationError(nomField, I18n.get("chantiers.error.name_required"));
             return false;
         }
         return true;
@@ -450,8 +449,8 @@ public class ChantierController {
 
     private void populateForm(Chantier c) {
         selectedChantier = c;
-        formModeLabel.setText("Modifier le chantier");
-        saveButton.setText("Enregistrer");
+        formModeLabel.setText(I18n.get("chantiers.form.edit"));
+        saveButton.setText(I18n.get("common.save"));
         deleteButton.setDisable(false);
 
         nomField.setText(c.getNom());
@@ -479,8 +478,8 @@ public class ChantierController {
         dateFinPicker.setValue(null);
         etatBox.setValue("En cours");
 
-        formModeLabel.setText("Nouveau chantier");
-        saveButton.setText("Créer");
+        formModeLabel.setText(I18n.get("chantiers.form.new"));
+        saveButton.setText(I18n.get("common.create"));
         deleteButton.setDisable(true);
         setFeedback("", false);
     }

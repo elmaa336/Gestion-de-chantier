@@ -1,12 +1,16 @@
-
 package com.chantier.controller;
 
 import com.chantier.service.StatistiquesService;
+import com.chantier.util.AppExecutors;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.I18n;
+import com.chantier.view.TableContextMenuSupport;
 
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.chart.BarChart;
 import javafx.scene.chart.XYChart;
+import javafx.scene.control.Alert;
 
 import java.util.Map;
 
@@ -23,92 +27,91 @@ public class StatisticsController {
 
     private final StatistiquesService statistiquesService = new StatistiquesService();
 
+    private record StatsPayload(
+            Map<String, Integer> parQualification,
+            Map<String, Integer> parPointage,
+            Map<String, Integer> parChantier) { }
+
     @FXML
     public void initialize() {
-        chargerStatistiques();
-        chargerStatistiquesPointage();
-        chargerStatistiquesChantier();
+        chargerToutesLesStatistiques();
     }
 
-    private void chargerStatistiques() {
+    private void chargerToutesLesStatistiques() {
         qualificationChart.getData().clear();
-
-        XYChart.Series<String, Number> series =
-                new XYChart.Series<>();
-
-        series.setName("Nombre d'ouvriers");
-
-        try {
-            Map<String, Integer> statistiques =
-                    statistiquesService.statistiquesParQualification();
-
-            statistiques.forEach((qualification, total) ->
-                    series.getData().add(
-                            new XYChart.Data<>(qualification, total)
-                    )
-            );
-
-            qualificationChart.getData().add(series);
-
-        } catch (DatabaseException e) {
-            afficherErreur("Chargement des statistiques par qualification", e);
-        }
-    }
-
-    private void chargerStatistiquesPointage() {
         pointageChart.getData().clear();
-
-        XYChart.Series<String, Number> series =
-                new XYChart.Series<>();
-
-        series.setName("Nombre de pointages");
-
-        try {
-            Map<String, Integer> statistiques =
-                    statistiquesService.statistiquesPointagesParStatut();
-
-            statistiques.forEach((statut, total) ->
-                    series.getData().add(
-                            new XYChart.Data<>(statut, total)
-                    )
-            );
-
-            pointageChart.getData().add(series);
-
-        } catch (DatabaseException e) {
-            afficherErreur("Chargement des statistiques de pointage", e);
-        }
-    }
-
-    private void chargerStatistiquesChantier() {
         chantierChart.getData().clear();
 
-        XYChart.Series<String, Number> series =
-                new XYChart.Series<>();
+        Task<StatsPayload> task = new Task<>() {
+            @Override
+            protected StatsPayload call() throws DatabaseException {
+                return new StatsPayload(
+                        statistiquesService.statistiquesParQualification(),
+                        statistiquesService.statistiquesPointagesParStatut(),
+                        statistiquesService.statistiquesParChantier()
+                );
+            }
+        };
 
-        series.setName("Ouvriers affectés");
+        task.setOnSucceeded(event -> {
+            if (qualificationChart.getScene() == null) {
+                return;
+            }
+            StatsPayload payload = task.getValue();
+            if (payload == null) {
+                return;
+            }
+            remplirQualification(payload.parQualification());
+            remplirPointage(payload.parPointage());
+            remplirChantier(payload.parChantier());
+        });
 
-        try {
-            Map<String, Integer> statistiques =
-                    statistiquesService.statistiquesParChantier();
+        task.setOnFailed(event -> {
+            if (qualificationChart.getScene() == null) {
+                return;
+            }
+            Throwable exception = task.getException();
+            String message = exception == null || exception.getMessage() == null
+                    ? I18n.get("dashboard.chart.error_unknown")
+                    : exception.getMessage();
+            afficherErreur(I18n.get("stats.chart.qual.err"), message);
+        });
 
-            statistiques.forEach((chantier, total) ->
-                    series.getData().add(
-                            new XYChart.Data<>(chantier, total)
-                    )
-            );
-
-            chantierChart.getData().add(series);
-
-        } catch (DatabaseException e) {
-            afficherErreur("Chargement des statistiques par chantier", e);
-        }
+        AppExecutors.submit(task);
     }
 
-    private void afficherErreur(String titre, DatabaseException exception) {
-        new javafx.scene.control.Alert(
-                javafx.scene.control.Alert.AlertType.ERROR,
-                titre + " : " + exception.getMessage()
-        ).showAndWait();
+    private void remplirQualification(Map<String, Integer> statistiques) {
+        qualificationChart.getData().clear();
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        series.setName(I18n.get("stats.chart.qual.series"));
+        statistiques.forEach((qualification, total) ->
+                series.getData().add(new XYChart.Data<>(qualification, total)));
+        qualificationChart.getData().add(series);
+    }
+
+    private void remplirPointage(Map<String, Integer> statistiques) {
+        pointageChart.getData().clear();
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        series.setName(I18n.get("stats.chart.pointage.series"));
+        statistiques.forEach((statut, total) ->
+                series.getData().add(new XYChart.Data<>(I18n.translateStatus(statut), total)));
+        pointageChart.getData().add(series);
+    }
+
+    private void remplirChantier(Map<String, Integer> statistiques) {
+        chantierChart.getData().clear();
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        series.setName(I18n.get("stats.chart.chantier.series"));
+        statistiques.forEach((chantier, total) ->
+                series.getData().add(new XYChart.Data<>(chantier, total)));
+        chantierChart.getData().add(series);
+    }
+
+    private void afficherErreur(String titre, String detail) {
+        Alert alert = new Alert(Alert.AlertType.ERROR, titre + " : " + detail);
+        alert.setTitle(I18n.get("common.error"));
+        alert.setHeaderText(titre);
+        TableContextMenuSupport.styleDialog(alert);
+        alert.showAndWait();
     }
 }

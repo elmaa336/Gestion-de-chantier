@@ -1,4 +1,3 @@
-
 package com.chantier.controller;
 
 import com.chantier.model.Ouvrier;
@@ -6,6 +5,7 @@ import com.chantier.model.Qualification;
 import com.chantier.service.AffectationService;
 import com.chantier.service.OuvrierService;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.I18n;
 import com.chantier.util.UserSession;
 import com.chantier.view.TableContextMenuSupport;
 import com.chantier.view.ToastNotification;
@@ -85,6 +85,14 @@ public class OuvrierController {
 
         actifColumn.setCellValueFactory(
                 new PropertyValueFactory<>("actif"));
+        actifColumn.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(Boolean item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null
+                        : (item ? I18n.get("common.yes") : I18n.get("common.no")));
+            }
+        });
 
         qualificationColumn.setCellValueFactory(cell ->
                 new javafx.beans.property.SimpleStringProperty(
@@ -118,7 +126,7 @@ public class OuvrierController {
                 },
                 () -> true,
                 () -> UserSession.getInstance().isAdmin(),
-                "Affectation rapide",
+                I18n.get("ouvriers.menu.assign"),
                 this::affectationRapide
         );
 
@@ -130,44 +138,33 @@ public class OuvrierController {
 
         afficherOuvriers();
 
-        // Recherche automatique par texte
         rechercheField.textProperty().addListener(
                 (observable, ancienneValeur, nouvelleValeur) ->
                         appliquerRechercheMulticritere()
         );
     }
 
-    // Charger les qualifications
     private void chargerQualifications() {
-
         listeQualifications.clear();
         try {
             listeQualifications.setAll(ouvrierService.listerQualifications());
             qualificationCombo.setItems(listeQualifications);
         } catch (DatabaseException e) {
-            afficherErreur("Erreur de chargement des qualifications", e);
+            afficherErreur(I18n.get("ouvriers.error.load_qual"), e);
         }
     }
 
-    // Afficher tous les ouvriers
     @FXML
     public void afficherOuvriers() {
-
         listeOuvriers.clear();
-
         try {
-            listeOuvriers.addAll(
-                    ouvrierService.afficherTous()
-            );
-
+            listeOuvriers.addAll(ouvrierService.afficherTous());
         } catch (DatabaseException e) {
-            afficherErreur("Erreur de chargement des ouvriers", e);
+            afficherErreur(I18n.get("ouvriers.error.load"), e);
         }
     }
 
-    // Recherche multicritère avancée
     private void appliquerRechercheMulticritere() {
-
         if (filtreQualificationCombo == null
                 || disponiblesCheck == null
                 || rechercheField == null) {
@@ -175,60 +172,37 @@ public class OuvrierController {
         }
 
         String recherche = rechercheField.getText();
-
-        Qualification qualification =
-                filtreQualificationCombo.getValue();
-
-        int idQualification = (qualification == null)
-                ? 0
-                : qualification.getIdQualification();
-
-        boolean disponiblesSeulement =
-                disponiblesCheck.isSelected();
+        Qualification qualification = filtreQualificationCombo.getValue();
+        int idQualification = (qualification == null) ? 0 : qualification.getIdQualification();
+        boolean disponiblesSeulement = disponiblesCheck.isSelected();
 
         int idChantier = 0;
         double tauxPresenceMinimum = -1;
 
-        // Filtre chantier
         String chantierTexte = filterChantierField.getText().trim();
-
         if (!chantierTexte.isEmpty()) {
             try {
                 idChantier = Integer.parseInt(chantierTexte);
-
                 if (idChantier <= 0) {
-                    afficherMessage(
-                            "L'identifiant du chantier doit être positif.");
+                    afficherMessage(I18n.get("ouvriers.error.site_id_positive"));
                     return;
                 }
-
             } catch (NumberFormatException e) {
-                afficherMessage(
-                        "Saisissez un identifiant de chantier valide.");
+                afficherMessage(I18n.get("ouvriers.error.site_id_invalid"));
                 return;
             }
         }
 
-        // Filtre taux de présence
-        String tauxTexte =
-                filterTauxPresenceField.getText().trim();
-
+        String tauxTexte = filterTauxPresenceField.getText().trim();
         if (!tauxTexte.isEmpty()) {
             try {
-                tauxPresenceMinimum = Double.parseDouble(
-                        tauxTexte.replace(",", ".")
-                );
-
-                if (tauxPresenceMinimum < 0
-                        || tauxPresenceMinimum > 100) {
-                    afficherMessage(
-                            "Le taux doit être compris entre 0 et 100.");
+                tauxPresenceMinimum = Double.parseDouble(tauxTexte.replace(",", "."));
+                if (tauxPresenceMinimum < 0 || tauxPresenceMinimum > 100) {
+                    afficherMessage(I18n.get("ouvriers.error.rate_range"));
                     return;
                 }
-
             } catch (NumberFormatException e) {
-                afficherMessage(
-                        "Saisissez un taux de présence valide.");
+                afficherMessage(I18n.get("ouvriers.error.rate_invalid"));
                 return;
             }
         }
@@ -242,20 +216,17 @@ public class OuvrierController {
                     tauxPresenceMinimum
             ));
         } catch (DatabaseException | IllegalArgumentException e) {
-            afficherErreur("Erreur lors de la recherche multicritère", e);
+            afficherErreur(I18n.get("ouvriers.error.search"), e);
         }
     }
 
-    // Ajouter un ouvrier
     @FXML
     public void ajouterOuvrier() {
-
         if (!champsValides()) {
             return;
         }
 
-        Qualification qualification =
-                qualificationCombo.getValue();
+        Qualification qualification = qualificationCombo.getValue();
 
         Ouvrier ouvrier = new Ouvrier(
                 0,
@@ -263,34 +234,27 @@ public class OuvrierController {
                 prenomField.getText().trim(),
                 cinField.getText().trim(),
                 telephoneField.getText().trim(),
-                Double.parseDouble(
-                        salaireField.getText().trim().replace(",", ".")
-                ),
+                Double.parseDouble(salaireField.getText().trim().replace(",", ".")),
                 qualification.getIdQualification(),
                 actifCheck.isSelected()
         );
 
         try {
             if (ouvrierService.ajouter(ouvrier)) {
-                ToastNotification.show(ouvrierTable, "Ouvrier ajouté avec succès.");
+                ToastNotification.show(ouvrierTable, I18n.get("ouvriers.toast.added"));
                 viderChamps();
                 afficherOuvriers();
             }
-
         } catch (DatabaseException | IllegalArgumentException e) {
-            afficherErreur("Erreur lors de l'ajout", e);
+            afficherErreur(I18n.get("ouvriers.error.add"), e);
         }
     }
 
-    // Modifier un ouvrier
     @FXML
     public void modifierOuvrier() {
-
-        Ouvrier selection =
-                ouvrierTable.getSelectionModel().getSelectedItem();
-
+        Ouvrier selection = ouvrierTable.getSelectionModel().getSelectedItem();
         if (selection == null) {
-            afficherMessage("Sélectionnez un ouvrier.");
+            afficherMessage(I18n.get("ouvriers.error.select"));
             return;
         }
 
@@ -298,86 +262,64 @@ public class OuvrierController {
             return;
         }
 
-        Qualification qualification =
-                qualificationCombo.getValue();
+        Qualification qualification = qualificationCombo.getValue();
 
         selection.setNom(nomField.getText().trim());
         selection.setPrenom(prenomField.getText().trim());
         selection.setCin(cinField.getText().trim());
         selection.setTelephone(telephoneField.getText().trim());
-
-        selection.setSalaireJour(
-                Double.parseDouble(
-                        salaireField.getText().trim().replace(",", ".")
-                )
-        );
-
-        selection.setIdQualification(
-                qualification.getIdQualification());
-
+        selection.setSalaireJour(Double.parseDouble(salaireField.getText().trim().replace(",", ".")));
+        selection.setIdQualification(qualification.getIdQualification());
         selection.setActif(actifCheck.isSelected());
 
         try {
             if (ouvrierService.modifier(selection)) {
-                ToastNotification.show(ouvrierTable, "Ouvrier modifié avec succès.");
+                ToastNotification.show(ouvrierTable, I18n.get("ouvriers.toast.updated"));
                 viderChamps();
                 afficherOuvriers();
             }
-
         } catch (DatabaseException | IllegalArgumentException e) {
-            afficherErreur("Erreur lors de la modification", e);
+            afficherErreur(I18n.get("ouvriers.error.update"), e);
         }
     }
 
-    // Supprimer un ouvrier
     @FXML
     public void supprimerOuvrier() {
-
         if (!UserSession.getInstance().isAdmin()) {
-            afficherErreur("Suppression réservée aux administrateurs.", new SecurityException("Accès refusé."));
+            afficherErreur(I18n.get("ouvriers.error.delete_admin"),
+                    new SecurityException(I18n.get("nav.access_denied.title")));
             return;
         }
 
-        Ouvrier selection = ouvrierTable.getSelectionModel()
-                .getSelectedItem();
-
+        Ouvrier selection = ouvrierTable.getSelectionModel().getSelectedItem();
         if (selection == null) {
-            afficherMessage("Sélectionnez un ouvrier.");
+            afficherMessage(I18n.get("ouvriers.error.select"));
             return;
         }
 
-        Alert confirmation =
-                new Alert(Alert.AlertType.CONFIRMATION);
-
-        confirmation.setTitle("Confirmation");
-        confirmation.setHeaderText("Supprimer « " + selection.getPrenom() + " " + selection.getNom() + " » ?");
-        confirmation.setContentText("Cette suppression est définitive.");
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmation.setTitle(I18n.get("common.confirmation"));
+        confirmation.setHeaderText(I18n.format("ouvriers.delete.header",
+                (selection.getPrenom() + " " + selection.getNom()).trim()));
+        confirmation.setContentText(I18n.get("ouvriers.delete.content"));
         TableContextMenuSupport.styleDialog(confirmation);
 
-        if (confirmation.showAndWait().orElse(ButtonType.CANCEL)
-                == ButtonType.OK) {
-
+        if (confirmation.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
             try {
                 if (ouvrierService.supprimer(selection.getIdOuvrier())) {
-
-                    ToastNotification.show(ouvrierTable, "Ouvrier supprimé.");
+                    ToastNotification.show(ouvrierTable, I18n.get("ouvriers.toast.deleted"));
                     viderChamps();
                     afficherOuvriers();
                 }
-
             } catch (DatabaseException | SecurityException e) {
-                afficherErreur("Erreur lors de la suppression", e);
+                afficherErreur(I18n.get("ouvriers.error.delete"), e);
             }
         }
     }
 
-    // Sélectionner un ouvrier
     @FXML
     public void selectionnerOuvrier() {
-
-        Ouvrier selection =
-                ouvrierTable.getSelectionModel().getSelectedItem();
-
+        Ouvrier selection = ouvrierTable.getSelectionModel().getSelectedItem();
         if (selection == null) {
             return;
         }
@@ -386,17 +328,11 @@ public class OuvrierController {
         prenomField.setText(selection.getPrenom());
         cinField.setText(selection.getCin());
         telephoneField.setText(selection.getTelephone());
-
-        salaireField.setText(
-                String.valueOf(selection.getSalaireJour()));
-
+        salaireField.setText(String.valueOf(selection.getSalaireJour()));
         actifCheck.setSelected(selection.isActif());
 
         for (Qualification q : listeQualifications) {
-
-            if (q.getIdQualification()
-                    == selection.getIdQualification()) {
-
+            if (q.getIdQualification() == selection.getIdQualification()) {
                 qualificationCombo.setValue(q);
                 break;
             }
@@ -404,18 +340,17 @@ public class OuvrierController {
     }
 
     private void afficherDetailsOuvrier(Ouvrier ouvrier) {
-        ToastNotification.show(ouvrierTable, (ouvrier.getPrenom() + " " + ouvrier.getNom()).trim()
-                + " · CIN : " + ouvrier.getCin()
-                        + "\nTéléphone : " + ouvrier.getTelephone()
-                        + "\nSalaire / jour : " + ouvrier.getSalaireJour()
-                        + "\nQualification : " + ouvrier.getIdQualification()
-                        + "\nStatut : " + (ouvrier.isActif() ? "Actif" : "Inactif"));
+        ToastNotification.show(ouvrierTable, I18n.format("ouvriers.details",
+                (ouvrier.getPrenom() + " " + ouvrier.getNom()).trim(),
+                ouvrier.getCin(),
+                ouvrier.getTelephone(),
+                ouvrier.getSalaireJour(),
+                ouvrier.getIdQualification(),
+                I18n.translateStatus(ouvrier.isActif() ? "Actif" : "Inactif")));
     }
 
-    // Vider les champs
     @FXML
     public void viderChamps() {
-
         nomField.clear();
         prenomField.clear();
         cinField.clear();
@@ -431,7 +366,6 @@ public class OuvrierController {
         }
     }
 
-    // Vérifier les champs
     private boolean champsValides() {
         for (Control control : new Control[]{nomField, prenomField, cinField, telephoneField, salaireField, qualificationCombo}) {
             control.getStyleClass().remove("input-invalid");
@@ -439,27 +373,23 @@ public class OuvrierController {
         TextField[] required = {nomField, prenomField, cinField, telephoneField, salaireField};
         for (TextField field : required) {
             if (field.getText() == null || field.getText().isBlank()) {
-                validationError(field, "Remplissez tous les champs obligatoires.");
+                validationError(field, I18n.get("ouvriers.error.required"));
                 return false;
             }
         }
         if (qualificationCombo.getValue() == null) {
-            validationError(qualificationCombo, "Choisissez une qualification.");
+            validationError(qualificationCombo, I18n.get("ouvriers.error.qualification_required"));
             return false;
         }
 
         try {
-
-            double salaire = Double.parseDouble(
-                    salaireField.getText().trim().replace(",", "."));
-
+            double salaire = Double.parseDouble(salaireField.getText().trim().replace(",", "."));
             if (salaire < 0) {
-                validationError(salaireField, "Le salaire doit être positif.");
+                validationError(salaireField, I18n.get("ouvriers.error.salary_positive"));
                 return false;
             }
-
         } catch (NumberFormatException e) {
-            validationError(salaireField, "Le salaire doit être un nombre valide.");
+            validationError(salaireField, I18n.get("ouvriers.error.salary_invalid"));
             return false;
         }
 
@@ -469,54 +399,37 @@ public class OuvrierController {
     private void validationError(Control control, String message) {
         control.getStyleClass().add("input-invalid");
         control.requestFocus();
-        afficherErreur("Informations invalides", new IllegalArgumentException(message));
+        afficherErreur(I18n.get("ouvriers.error.invalid_title"), new IllegalArgumentException(message));
     }
 
-    // Appliquer les filtres
     @FXML
     public void appliquerFiltres() {
         appliquerRechercheMulticritere();
     }
 
-    // Réinitialiser les filtres
     @FXML
     public void reinitialiserFiltres() {
-
-        filtreQualificationCombo.getSelectionModel()
-                .clearSelection();
-
+        filtreQualificationCombo.getSelectionModel().clearSelection();
         disponiblesCheck.setSelected(false);
         rechercheField.clear();
         filterChantierField.clear();
         filterTauxPresenceField.clear();
-
         appliquerRechercheMulticritere();
     }
 
-    // Affectation rapide d'un ouvrier à un chantier
     private void affectationRapide(Ouvrier ouvrier) {
-
         TextInputDialog dialog = new TextInputDialog();
-
-        dialog.setTitle("Affectation rapide");
-        dialog.setHeaderText(
-                "Affecter " + ouvrier.getNom()
-                        + " " + ouvrier.getPrenom()
-        );
-        dialog.setContentText(
-                "Saisissez l'identifiant du chantier :"
-        );
+        dialog.setTitle(I18n.get("ouvriers.assign.title"));
+        dialog.setHeaderText(I18n.format("ouvriers.assign.header",
+                (ouvrier.getNom() + " " + ouvrier.getPrenom()).trim()));
+        dialog.setContentText(I18n.get("ouvriers.assign.prompt"));
         TableContextMenuSupport.styleDialog(dialog);
 
         dialog.showAndWait().ifPresent(texte -> {
-
             try {
-
                 int idChantier = Integer.parseInt(texte.trim());
-
                 if (idChantier <= 0) {
-                    afficherMessage(
-                            "L'identifiant doit être positif.");
+                    afficherMessage(I18n.get("ouvriers.assign.positive"));
                     return;
                 }
 
@@ -525,38 +438,33 @@ public class OuvrierController {
                         idChantier
                 );
                 if (resultat) {
-                    ToastNotification.show(ouvrierTable, "Ouvrier affecté au chantier avec succès.");
+                    ToastNotification.show(ouvrierTable, I18n.get("ouvriers.assign.success"));
                 } else {
-                    afficherMessage("Cet ouvrier possède déjà une affectation active.");
+                    afficherMessage(I18n.get("ouvriers.assign.exists"));
                 }
                 appliquerRechercheMulticritere();
 
             } catch (NumberFormatException e) {
-                afficherErreur("Affectation invalide", new IllegalArgumentException(
-                        "Identifiant du chantier invalide.", e));
+                afficherErreur(I18n.get("ouvriers.assign.invalid_title"),
+                        new IllegalArgumentException(I18n.get("ouvriers.assign.invalid_id"), e));
             } catch (DatabaseException | IllegalArgumentException e) {
-                afficherErreur("Erreur lors de l'affectation", e);
+                afficherErreur(I18n.get("ouvriers.assign.error"), e);
             }
         });
     }
 
-    // Message d'information
     private void afficherMessage(String message) {
-
-        Alert alert =
-                new Alert(Alert.AlertType.INFORMATION);
-        TableContextMenuSupport.styleDialog(alert);
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle(I18n.get("common.info"));
+        alert.setHeaderText(null);
         alert.setContentText(message);
+        TableContextMenuSupport.styleDialog(alert);
         alert.showAndWait();
     }
 
-    // Message d'erreur
     private void afficherErreur(String message, Exception e) {
-
-        Alert alert =
-                new Alert(Alert.AlertType.ERROR);
-
-        alert.setTitle("Erreur");
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle(I18n.get("common.error"));
         alert.setHeaderText(message);
         alert.setContentText(e.getMessage());
         TableContextMenuSupport.styleDialog(alert);

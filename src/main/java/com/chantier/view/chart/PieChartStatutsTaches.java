@@ -1,38 +1,31 @@
 package com.chantier.view.chart;
 
 import com.chantier.service.dto.RepartitionStatut;
+import com.chantier.util.AppPreferences;
+import com.chantier.util.I18n;
 import javafx.scene.chart.PieChart;
 import javafx.scene.control.Tooltip;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
-/**
- * Fabrique du PieChart du tableau de bord (itération 3).
- * Illustre la répartition des tâches par statut (À faire, En cours, Terminée,
- * En retard) avec pourcentages dynamiques dans les libellés et infobulles au survol.
- */
 public final class PieChartStatutsTaches {
 
-    /** Couleurs fixes par statut, cohérentes d'un rafraîchissement à l'autre. */
-    private static final Map<String, String> COULEURS_PAR_STATUT = Map.of(
+    private static final Map<String, String> COULEURS_DARK = Map.of(
+            "À faire", "#3F3F48",
+            "En cours", "#EC4899",
+            "Terminée", "#34D399",
+            "En retard", "#F87171");
+
+    private static final Map<String, String> COULEURS_LIGHT = Map.of(
             "À faire", "#94A3B8",
-            "En cours", "#3B82F6",
-            "Terminée", "#10B981",
-            "En retard", "#EF4444");
+            "En cours", "#DB2777",
+            "Terminée", "#059669",
+            "En retard", "#DC2626");
 
     private PieChartStatutsTaches() {
-        // Classe utilitaire : non instanciable.
     }
 
-    /**
-     * Construit un PieChart interactif à partir de la répartition fournie.
-     * Les parts à zéro sont omises pour garder le graphique lisible.
-     *
-     * @param donnees répartition des tâches par statut, dans l'ordre canonique
-     * @return un graphique prêt à afficher
-     */
     public static PieChart construire(List<RepartitionStatut> donnees) {
         PieChart graphique = new PieChart();
         graphique.setAnimated(true);
@@ -56,34 +49,29 @@ public final class PieChartStatutsTaches {
         return graphique;
     }
 
-    /**
-     * Attache à une part sa couleur fixe et son infobulle détaillée
-     * (nombre de tâches et part en pourcentage du total). Le marqueur
-     * « UserData » évite toute double installation lors des rafraîchissements.
-     */
     private static void preparerPart(PieChart.Data part, RepartitionStatut repartition) {
         part.nodeProperty().addListener((observable, ancienNoeud, nouveauNoeud) -> {
             if (nouveauNoeud == null || Boolean.TRUE.equals(nouveauNoeud.getUserData())) {
                 return;
             }
             nouveauNoeud.setUserData(Boolean.TRUE);
-            String couleur = COULEURS_PAR_STATUT.getOrDefault(repartition.statut(), "#64748B");
+            Map<String, String> palette = AppPreferences.isLightTheme() ? COULEURS_LIGHT : COULEURS_DARK;
+            String couleur = palette.getOrDefault(repartition.statut(), "#64748B");
             nouveauNoeud.setStyle("-fx-pie-color: " + couleur + ";");
             Tooltip.install(nouveauNoeud, new Tooltip(
-                    repartition.statut()
-                            + "\n" + repartition.nombreTaches() + " tâche(s)"
-                            + "\n" + formaterPourcentage(repartition.pourcentage()) + " % du total"));
+                    I18n.format("dashboard.chart.tasks.tooltip",
+                            I18n.translateStatus(repartition.statut()),
+                            repartition.nombreTaches(),
+                            formaterPourcentage(repartition.pourcentage()))));
         });
     }
 
-    /** Libellé de part incluant le pourcentage dynamique, format français. */
     private static String libelleAvecPourcentage(RepartitionStatut repartition) {
-        return repartition.statut() + " — "
+        return I18n.translateStatus(repartition.statut()) + " — "
                 + formaterPourcentage(repartition.pourcentage()) + " %";
     }
 
-    /** Formate un pourcentage avec une décimale, séparateur décimal français. */
     private static String formaterPourcentage(double pourcentage) {
-        return String.format(Locale.FRANCE, "%.1f", pourcentage);
+        return String.format(I18n.locale(), "%.1f", pourcentage);
     }
 }

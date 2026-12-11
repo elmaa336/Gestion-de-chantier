@@ -3,36 +3,19 @@ package com.chantier.view.menus;
 import com.chantier.model.Chantier;
 import com.chantier.model.Phase;
 import com.chantier.model.Tache;
+import com.chantier.util.AppPreferences;
+import com.chantier.util.I18n;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 
 import java.util.function.Consumer;
 
-/**
- * Fabriques de menus contextuels dynamiques (itération 3, évolution 3).
- *
- * <p>Chaque méthode construit un {@link ContextMenu} adapté à la ligne visée,
- * en délégant les actions aux callbacks fournis par le contrôleur
- * (principe d'inversion de dépendances : la vue ne connaît ni les DAO,
- * ni la logique métier).</p>
- */
 public final class MenusContextuels {
 
     private MenusContextuels() {
-        // Classe utilitaire : non instanciable.
     }
 
-    /**
-     * Menu contextuel d'une ligne de chantier.
-     *
-     * @param chantier        le chantier de la ligne
-     * @param onModifier      action « Modifier » (préremplit le formulaire)
-     * @param onSupprimer     action « Supprimer » (dialogue de confirmation)
-     * @param onGererPhases   action « Gérer les phases et tâches »
-     * @param onConsulterFiche action « Consulter la fiche »
-     * @return un menu contextuel prêt à installer sur la ligne
-     */
     public static ContextMenu pourChantier(
             Chantier chantier,
             Consumer<Chantier> onModifier,
@@ -42,18 +25,19 @@ public final class MenusContextuels {
 
         ContextMenu menu = new ContextMenu();
         menu.getStyleClass().add("context-menu-chantier");
+        AppPreferences.applyTo(menu);
 
-        MenuItem modifier = new MenuItem("Modifier");
+        MenuItem modifier = new MenuItem(I18n.get("menu.chantier.edit"));
         modifier.setOnAction(event -> onModifier.accept(chantier));
 
-        MenuItem supprimer = new MenuItem("Supprimer");
+        MenuItem supprimer = new MenuItem(I18n.get("menu.chantier.delete"));
         supprimer.getStyleClass().add("menu-item-danger");
         supprimer.setOnAction(event -> onSupprimer.accept(chantier));
 
-        MenuItem gererPhases = new MenuItem("Gérer les phases et tâches");
+        MenuItem gererPhases = new MenuItem(I18n.get("menu.chantier.phases"));
         gererPhases.setOnAction(event -> onGererPhases.accept(chantier));
 
-        MenuItem consulter = new MenuItem("Consulter la fiche");
+        MenuItem consulter = new MenuItem(I18n.get("menu.chantier.view"));
         consulter.setOnAction(event -> onConsulterFiche.accept(chantier));
 
         menu.getItems().addAll(modifier, gererPhases, new SeparatorMenuItem(),
@@ -61,16 +45,6 @@ public final class MenusContextuels {
         return menu;
     }
 
-    /**
-     * Menu contextuel d'une ligne de tâche.
-     *
-     * @param tache          la tâche de la ligne
-     * @param onModifier     action « Modifier » (charge dans le formulaire)
-     * @param onSupprimer    action « Supprimer »
-     * @param onHistorique   action « Historique d'avancement »
-     * @param onConsulterFiche action « Consulter la fiche »
-     * @return un menu contextuel prêt à installer sur la ligne
-     */
     public static ContextMenu pourTache(
             Tache tache,
             Consumer<Tache> onModifier,
@@ -80,17 +54,18 @@ public final class MenusContextuels {
 
         ContextMenu menu = new ContextMenu();
         menu.getStyleClass().add("context-menu-tache");
+        AppPreferences.applyTo(menu);
 
-        MenuItem modifier = new MenuItem("Modifier");
+        MenuItem modifier = new MenuItem(I18n.get("menu.tache.edit"));
         modifier.setOnAction(event -> onModifier.accept(tache));
 
-        MenuItem historique = new MenuItem("Historique d'avancement");
+        MenuItem historique = new MenuItem(I18n.get("menu.tache.history"));
         historique.setOnAction(event -> onHistorique.accept(tache));
 
-        MenuItem consulter = new MenuItem("Consulter la fiche");
+        MenuItem consulter = new MenuItem(I18n.get("menu.tache.view"));
         consulter.setOnAction(event -> onConsulterFiche.accept(tache));
 
-        MenuItem supprimer = new MenuItem("Supprimer");
+        MenuItem supprimer = new MenuItem(I18n.get("menu.tache.delete"));
         supprimer.getStyleClass().add("menu-item-danger");
         supprimer.setOnAction(event -> onSupprimer.accept(tache));
 
@@ -99,18 +74,12 @@ public final class MenusContextuels {
         return menu;
     }
 
-    /**
-     * Menu contextuel d'une ligne de phase.
-     *
-     * @param phase       la phase de la ligne
-     * @param onSupprimer action « Supprimer la phase » (dialogue de confirmation)
-     * @return un menu contextuel prêt à installer sur la ligne
-     */
     public static ContextMenu pourPhase(Phase phase, Consumer<Phase> onSupprimer) {
         ContextMenu menu = new ContextMenu();
         menu.getStyleClass().add("context-menu-phase");
+        AppPreferences.applyTo(menu);
 
-        MenuItem supprimer = new MenuItem("Supprimer la phase");
+        MenuItem supprimer = new MenuItem(I18n.get("menu.phase.delete"));
         supprimer.getStyleClass().add("menu-item-danger");
         supprimer.setOnAction(event -> onSupprimer.accept(phase));
 

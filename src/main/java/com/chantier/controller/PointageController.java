@@ -1,11 +1,12 @@
-
 package com.chantier.controller;
 
-import com.chantier.model.Pointage;
 import com.chantier.model.Ouvrier;
+import com.chantier.model.Pointage;
 import com.chantier.service.PointageService;
 import com.chantier.util.DatabaseException;
+import com.chantier.util.I18n;
 import com.chantier.util.UserSession;
+import com.chantier.view.TableContextMenuSupport;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -51,16 +52,30 @@ public class PointageController {
 
         dateColumn.setCellValueFactory(
                 new PropertyValueFactory<>("datePointage"));
+        dateColumn.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(LocalDate date, boolean empty) {
+                super.updateItem(date, empty);
+                setText(empty || date == null ? null : I18n.formatDate(date));
+            }
+        });
 
         statutColumn.setCellValueFactory(
                 new PropertyValueFactory<>("statut"));
+        statutColumn.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String statut, boolean empty) {
+                super.updateItem(statut, empty);
+                setText(empty || statut == null ? null : I18n.translateStatus(statut));
+            }
+        });
 
         heuresColumn.setCellValueFactory(
                 new PropertyValueFactory<>("heures"));
 
+        pointageTable.setPlaceholder(new Label(I18n.get("common.table.empty")));
         pointageTable.setItems(liste);
 
-        // Selection automatique d'une ligne
         pointageTable.getSelectionModel()
                 .selectedItemProperty()
                 .addListener((observable, ancienneValeur, nouvelleValeur) -> {
@@ -69,7 +84,7 @@ public class PointageController {
                     }
                 });
 
-        // Statuts disponibles
+        I18n.configureStatusCombo(statutCombo);
         statutCombo.setItems(FXCollections.observableArrayList(
                 "Present",
                 "Absent"
@@ -93,7 +108,7 @@ public class PointageController {
                     )
             );
         } catch (DatabaseException | IllegalArgumentException e) {
-            erreur("Chargement des ouvriers", e);
+            erreur(I18n.get("pointages.error.load_workers"), e);
         }
     }
 
@@ -105,7 +120,7 @@ public class PointageController {
                     )
             );
         } catch (DatabaseException | IllegalArgumentException e) {
-            erreur("Chargement des chantiers", e);
+            erreur(I18n.get("pointages.error.load_sites"), e);
         }
     }
 
@@ -114,17 +129,16 @@ public class PointageController {
         try {
             liste.setAll(pointageService.afficherTous());
         } catch (DatabaseException | IllegalArgumentException e) {
-            erreur("Chargement des pointages", e);
+            erreur(I18n.get("pointages.error.load"), e);
         }
     }
 
     @FXML
     public void ajouterPointage() {
-
         if (!valider()) return;
 
         if (UserSession.getInstance().getUtilisateur() == null) {
-            message("Aucun utilisateur connecté.");
+            message(I18n.get("pointages.msg.no_user"));
             return;
         }
 
@@ -132,33 +146,31 @@ public class PointageController {
 
         try {
             if (pointageService.ajouter(p)) {
-                message("Pointage ajouté avec succès.");
+                message(I18n.get("pointages.msg.added"));
                 afficherPointages();
                 viderChamps();
             } else {
-                message("L'ajout du pointage a échoué.");
+                message(I18n.get("pointages.msg.add_failed"));
             }
 
         } catch (DatabaseException | IllegalArgumentException e) {
-            erreur("Ajout du pointage", e);
+            erreur(I18n.get("pointages.error.add"), e);
         }
     }
 
     @FXML
     public void modifierPointage() {
-
-        Pointage selection =
-                pointageTable.getSelectionModel().getSelectedItem();
+        Pointage selection = pointageTable.getSelectionModel().getSelectedItem();
 
         if (selection == null) {
-            message("Sélectionnez un pointage.");
+            message(I18n.get("pointages.msg.select"));
             return;
         }
 
         if (!valider()) return;
 
         if (UserSession.getInstance().getUtilisateur() == null) {
-            message("Aucun utilisateur connecté.");
+            message(I18n.get("pointages.msg.no_user"));
             return;
         }
 
@@ -167,65 +179,55 @@ public class PointageController {
 
         try {
             if (pointageService.modifier(p)) {
-                message("Pointage modifié avec succès.");
+                message(I18n.get("pointages.msg.updated"));
                 afficherPointages();
                 viderChamps();
             } else {
-                message("La modification a échoué.");
+                message(I18n.get("pointages.msg.update_failed"));
             }
 
         } catch (DatabaseException | IllegalArgumentException e) {
-            erreur("Modification du pointage", e);
+            erreur(I18n.get("pointages.error.update"), e);
         }
     }
 
     @FXML
     public void supprimerPointage() {
-
-        Pointage selection =
-                pointageTable.getSelectionModel().getSelectedItem();
+        Pointage selection = pointageTable.getSelectionModel().getSelectedItem();
 
         if (selection == null) {
-            message("Sélectionnez un pointage.");
+            message(I18n.get("pointages.msg.select"));
             return;
         }
 
-        Alert confirmation =
-                new Alert(Alert.AlertType.CONFIRMATION);
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmation.setTitle(I18n.get("common.confirmation"));
+        confirmation.setHeaderText(I18n.get("pointages.delete.header"));
+        confirmation.setContentText(I18n.get("pointages.delete.content"));
+        TableContextMenuSupport.styleDialog(confirmation);
 
-        confirmation.setTitle("Confirmation");
-        confirmation.setHeaderText("Suppression du pointage");
-        confirmation.setContentText(
-                "Voulez-vous vraiment supprimer ce pointage ?"
-        );
-
-        if (confirmation.showAndWait().orElse(ButtonType.CANCEL)
-                != ButtonType.OK) {
+        if (confirmation.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
             return;
         }
 
         try {
             if (pointageService.supprimer(selection.getIdPointage())) {
-
-                message("Pointage supprimé avec succès.");
+                message(I18n.get("pointages.msg.deleted"));
                 afficherPointages();
                 viderChamps();
-
             } else {
-                message("La suppression a échoué.");
+                message(I18n.get("pointages.msg.delete_failed"));
             }
 
         } catch (DatabaseException | IllegalArgumentException e) {
-            erreur("Suppression du pointage", e);
+            erreur(I18n.get("pointages.error.delete"), e);
         }
     }
 
     private void remplirChamps(Pointage p) {
-
         if (p == null) return;
 
         for (Ouvrier o : ouvrierCombo.getItems()) {
-
             if (o.getIdOuvrier() == p.getIdOuvrier()) {
                 ouvrierCombo.setValue(o);
                 break;
@@ -245,30 +247,21 @@ public class PointageController {
 
     @FXML
     public void selectionnerPointage() {
-
-        Pointage p =
-                pointageTable.getSelectionModel().getSelectedItem();
-
+        Pointage p = pointageTable.getSelectionModel().getSelectedItem();
         remplirChamps(p);
     }
 
     @FXML
     public void viderChamps() {
-
         ouvrierCombo.getSelectionModel().clearSelection();
         chantierCombo.getSelectionModel().clearSelection();
-
         datePicker.setValue(LocalDate.now());
-
         statutCombo.setValue("Present");
-
         heuresField.setText("8");
-
         pointageTable.getSelectionModel().clearSelection();
     }
 
     private Pointage construirePointage() {
-
         return new Pointage(
                 ouvrierCombo.getValue().getIdOuvrier(),
                 chantierCombo.getValue(),
@@ -280,7 +273,6 @@ public class PointageController {
     }
 
     private boolean valider() {
-
         if (ouvrierCombo.getValue() == null
                 || chantierCombo.getValue() == null
                 || datePicker.getValue() == null
@@ -288,38 +280,32 @@ public class PointageController {
                 || heuresField.getText() == null
                 || heuresField.getText().isBlank()) {
 
-            message("Remplissez tous les champs.");
+            message(I18n.get("pointages.msg.required"));
             return false;
         }
 
         if (datePicker.getValue().isAfter(LocalDate.now())) {
-            message("La date du pointage ne peut pas être dans le futur.");
+            message(I18n.get("pointages.msg.future_date"));
             return false;
         }
 
         BigDecimal heures;
-
         try {
-            heures = new BigDecimal(
-                    heuresField.getText().trim().replace(',', '.')
-            );
-
+            heures = new BigDecimal(heuresField.getText().trim().replace(',', '.'));
         } catch (NumberFormatException e) {
-            message("Nombre d'heures invalide.");
+            message(I18n.get("pointages.msg.hours_invalid"));
             return false;
         }
 
         if (heures.compareTo(BigDecimal.ZERO) < 0
                 || heures.compareTo(new BigDecimal("24")) > 0) {
-
-            message("Les heures doivent être entre 0 et 24.");
+            message(I18n.get("pointages.msg.hours_range"));
             return false;
         }
 
         if ("Absent".equals(statutCombo.getValue())
                 && heures.compareTo(BigDecimal.ZERO) != 0) {
-
-            message("Un ouvrier absent doit avoir 0 heure.");
+            message(I18n.get("pointages.msg.absent_zero"));
             return false;
         }
 
@@ -327,17 +313,18 @@ public class PointageController {
     }
 
     private void message(String texte) {
-        new Alert(
-                Alert.AlertType.INFORMATION,
-                texte
-        ).showAndWait();
+        Alert alert = new Alert(Alert.AlertType.INFORMATION, texte);
+        alert.setTitle(I18n.get("common.info"));
+        alert.setHeaderText(null);
+        TableContextMenuSupport.styleDialog(alert);
+        alert.showAndWait();
     }
 
     private void erreur(String titre, Exception e) {
-
-        new Alert(
-                Alert.AlertType.ERROR,
-                titre + " : " + e.getMessage()
-        ).showAndWait();
+        Alert alert = new Alert(Alert.AlertType.ERROR, titre + " : " + e.getMessage());
+        alert.setTitle(I18n.get("common.error"));
+        alert.setHeaderText(titre);
+        TableContextMenuSupport.styleDialog(alert);
+        alert.showAndWait();
     }
 }

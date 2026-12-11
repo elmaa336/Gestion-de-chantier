@@ -12,12 +12,11 @@
 
 <StackPane prefHeight="720.0"
            prefWidth="1150.0"
-           styleClass="root-canvas login-screen"
+           styleClass="root-canvas, login-screen"
            stylesheets="@../css/style.css"
            xmlns="http://javafx.com/javafx/21"
            xmlns:fx="http://javafx.com/fxml/1"
-           fx:controller="com.chantier.controller.LoginController"
-           >
+           fx:controller="com.chantier.controller.LoginController">
 
     <Region styleClass="ambient-glow-top-left"
             mouseTransparent="true"/>
@@ -25,91 +24,110 @@
     <Region styleClass="ambient-glow-bottom-right"
             mouseTransparent="true"/>
 
+    <HBox alignment="CENTER_RIGHT"
+          spacing="8"
+          maxWidth="-Infinity"
+          maxHeight="-Infinity"
+          StackPane.alignment="TOP_RIGHT"
+          styleClass="login-top-controls">
+        <Button fx:id="themeToggleButton"
+                onAction="#handleToggleTheme"
+                styleClass="pref-toggle-button"/>
+        <Button fx:id="languageToggleButton"
+                onAction="#handleToggleLanguage"
+                styleClass="pref-toggle-button"/>
+    </HBox>
+
     <VBox alignment="CENTER"
-          spacing="20"
-          maxWidth="480"
-          minWidth="480"
-          prefWidth="480"
-          maxHeight="590"
-          minHeight="590"
-          prefHeight="590"
+          spacing="18"
+          maxWidth="410"
+          minWidth="410"
+          prefWidth="410"
+          maxHeight="-Infinity"
+          minHeight="520"
           styleClass="login-card">
 
-        <Region VBox.vgrow="ALWAYS"/>
-
-        <StackPane prefWidth="60"
-                   prefHeight="60"
+        <StackPane minWidth="52"
+                   prefWidth="52"
+                   maxWidth="52"
+                   minHeight="52"
+                   prefHeight="52"
+                   maxHeight="52"
                    styleClass="login-brand-mark">
 
             <SVGPath styleClass="login-building-icon"
-                     content="M 4 43 H 44 M 9 43 V 25 H 22 V 43 M 22 43 V 16 H 37 V 43 M 13 30 H 18 M 13 35 H 18 M 26 22 H 33 M 26 28 H 33 M 26 34 H 33 M 7 12 H 27 M 27 12 L 37 17 M 11 12 V 6 M 11 6 H 18 M 18 6 V 12"/>
+                     content="M 3 21 H 21 M 6 21 V 7.5 L 12 4.5 V 21 M 12 9.5 L 18 12 V 21 M 9 9.5 V 17.5 M 15 14 V 18"/>
         </StackPane>
 
-        <VBox alignment="CENTER" spacing="7">
-            <Label text="GESTION DE CHANTIER"
+        <VBox alignment="CENTER" spacing="6" styleClass="login-header-block">
+            <Label text="%login.kicker"
                    styleClass="login-brand-kicker"/>
 
-            <Label text="Connexion"
+            <Label text="%login.title"
                    styleClass="login-title"/>
 
-            <Label text="Bienvenue ! Saisissez vos identifiants pour continuer."
+            <Label text="%login.subtitle"
                    wrapText="true"
+                   maxWidth="Infinity"
                    styleClass="login-subtitle"/>
         </VBox>
 
-        <VBox spacing="8" styleClass="login-field">
-            <Label text="Identifiant"
-                   styleClass="login-field-label"/>
+        <VBox spacing="14" maxWidth="Infinity" styleClass="login-form-block">
+            <VBox spacing="6" styleClass="login-field">
+                <Label text="%login.username.label"
+                       styleClass="login-field-label"/>
 
-            <TextField fx:id="usernameField"
-                       promptText="Entrez votre identifiant"
-                       onAction="#handleLogin"
-                       styleClass="login-input"/>
-        </VBox>
+                <TextField fx:id="usernameField"
+                           promptText="%login.username.prompt"
+                           onAction="#handleUsernameAction"
+                           styleClass="login-input"/>
+            </VBox>
 
-        <VBox spacing="8" styleClass="login-field">
-            <Label text="Mot de passe"
-                   styleClass="login-field-label"/>
+            <VBox spacing="6" styleClass="login-field">
+                <Label text="%login.password.label"
+                       styleClass="login-field-label"/>
 
-            <HBox fx:id="passwordInput"
-                  alignment="CENTER_LEFT"
-                  styleClass="login-password-input">
+                <HBox fx:id="passwordInput"
+                      alignment="CENTER_LEFT"
+                      styleClass="login-password-input">
 
-                <StackPane HBox.hgrow="ALWAYS">
+                    <StackPane HBox.hgrow="ALWAYS">
 
-                    <PasswordField fx:id="passwordField"
-                                   promptText="Entrez votre mot de passe"
+                        <PasswordField fx:id="passwordField"
+                                       promptText="%login.password.prompt"
+                                       onAction="#handleLogin"
+                                       styleClass="password-input-field"/>
+
+                        <TextField fx:id="visiblePasswordField"
+                                   promptText="%login.password.prompt"
                                    onAction="#handleLogin"
+                                   visible="false"
+                                   managed="false"
                                    styleClass="password-input-field"/>
+                    </StackPane>
 
-                    <TextField fx:id="visiblePasswordField"
-                               promptText="Entrez votre mot de passe"
-                               onAction="#handleLogin"
-                               visible="false"
-                               managed="false"
-                               styleClass="password-input-field"/>
-                </StackPane>
+                    <Button fx:id="togglePasswordBtn"
+                            onAction="#handleTogglePassword"
+                            focusTraversable="false"
+                            accessibleText="%login.password.show"
+                            styleClass="password-toggle">
 
-                <Button fx:id="togglePasswordBtn"
-                        onAction="#handleTogglePassword"
-                        accessibleText="Afficher le mot de passe"
-                        styleClass="password-toggle">
+                        <graphic>
+                            <StackPane prefWidth="18"
+                                       prefHeight="18">
 
-                    <graphic>
-                        <StackPane prefWidth="20"
-                                   prefHeight="20">
+                                <SVGPath styleClass="password-eye-icon"
+                                         content="M 1.5 9 C 3.5 5 6 3 9 3 C 12 3 14.5 5 16.5 9 C 14.5 13 12 15 9 15 C 6 15 3.5 13 1.5 9 Z M 9 6.5 A 2.5 2.5 0 1 0 9 11.5 A 2.5 2.5 0 1 0 9 6.5"/>
 
-                            <SVGPath styleClass="password-eye-icon"
-                                     content="M 1 9 C 3.2 4.5 6 2 9 2 C 12 2 14.8 4.5 17 9 C 14.8 13.5 12 16 9 16 C 6 16 3.2 13.5 1 9 Z M 9 6.3 A 2.7 2.7 0 1 0 9 11.7 A 2.7 2.7 0 1 0 9 6.3"/>
-
-                            <SVGPath fx:id="passwordEyeSlash"
-                                     visible="false"
-                                     styleClass="password-eye-icon"
-                                     content="M 2 2 L 16 16"/>
-                        </StackPane>
-                    </graphic>
-                </Button>
-            </HBox>
+                                <SVGPath fx:id="passwordEyeSlash"
+                                         visible="false"
+                                         styleClass="password-eye-icon"
+                                         content="M 2.5 2.5 L 15.5 15.5"/>
+                            </StackPane>
+                        </graphic>
+                    </Button>
+                </HBox>
+            </VBox>
         </VBox>
 
         <!-- Login action -->
@@ -117,23 +135,23 @@
                visible="false"
                managed="false"
                wrapText="true"
+               maxWidth="Infinity"
                styleClass="login-error"/>
 
-        <Button text="Se connecter"
+        <Button fx:id="loginSubmitButton"
+                text="%login.submit"
                 onAction="#handleLogin"
                 defaultButton="true"
                 maxWidth="Infinity"
                 styleClass="login-submit"/>
 
-        <VBox alignment="CENTER" spacing="7">
-            <Label text="CHANTIERS  ·  ÉQUIPES  ·  RESSOURCES"
+        <VBox alignment="CENTER" spacing="4" styleClass="login-footer-block">
+            <Label text="%login.footer"
                    styleClass="login-footer-title"/>
 
-            <Label text="Version 1.0"
+            <Label text="%app.version"
                    styleClass="login-footer-version"/>
         </VBox>
-
-        <Region VBox.vgrow="ALWAYS"/>
 
     </VBox>
 </StackPane>
